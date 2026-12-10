@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bara — Agente de Idiomas</title>
+<style>
+  *{box-sizing:border-box}
+  :root{--bg:#171208;--bg2:#221a0d;--card:#2a2113;--line:#4a3a20;--text:#f5ead2;--muted:#c9b48a;--accent:#e8a33d;--accent2:#7fb069;--danger:#e0564b;--green:#7fb069}
+  html,body{margin:0;padding:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;min-height:100%}
+  body{max-width:640px;margin:0 auto;padding:0 14px 90px}
+  h1{font-size:26px;margin:14px 0 2px}
+  h2{font-size:20px;margin:18px 0 8px}
+  p{color:var(--muted);line-height:1.5}
+  button{font:inherit;cursor:pointer;border:0;border-radius:14px;padding:13px 18px;background:var(--accent);color:#241a05;font-weight:700}
+  button.ghost{background:var(--card);color:var(--text);border:1px solid var(--line)}
+  button.danger{background:var(--danger);color:#fff}
+  button:disabled{opacity:.5;cursor:default}
+  input,select{font:inherit;width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--text);margin:6px 0}
+  label{font-size:13px;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
+  .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+  .pills{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}
+  .pill{padding:8px 12px;border-radius:999px;border:1px solid var(--line);background:var(--bg2);color:var(--text);font-weight:600}
+  .pill.on{background:var(--accent);color:#241a05;border-color:var(--accent)}
+  .hidden{display:none!important}
+  .center{text-align:center}
+  .muted{color:var(--muted);font-size:13px}
+  .big{font-size:18px}
+  /* ---- Bara (capivara) ---- */
+  .stage{background:radial-gradient(ellipse at 50% 30%,#3a2c15 0%,var(--bg) 70%);border:1px solid var(--line);border-radius:22px;padding:18px 12px 8px;text-align:center;margin:12px 0}
+  .bara-wrap{width:min(300px,80vw);margin:0 auto}
+  .bara-wrap svg{width:100%;height:auto;display:block}
+  .bara-mouth{transition:transform .12s ease;transform-origin:150px 175px}
+  .speaking .bara-mouth{animation:chomp .28s infinite alternate}
+  @keyframes chomp{from{transform:scaleY(.4)}to{transform:scaleY(1.6)}}
+  .bara-wrap.blink .bara-eye{transform:scaleY(.1)}
+  .bara-eye{transition:transform .12s ease;transform-origin:center;transform-box:fill-box}
+  .mood-happy .bara-cheek{opacity:1}
+  .bara-cheek{opacity:0;transition:opacity .3s}
+  .bubble{background:#fff;color:#241a05;border-radius:18px;padding:14px 16px;margin:12px 4px 4px;font-size:18px;line-height:1.45;text-align:left;min-height:64px}
+  .bubble .pt{color:#6b5a3a;font-size:15px;display:block;margin-top:6px}
+  .status{font-size:14px;color:var(--accent);min-height:22px;margin:6px 0}
+  .status.listening{color:var(--green)}
+  .heard{font-size:20px;font-weight:700;min-height:28px;margin:4px 0}
+  .score{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:8px 0}
+  .score span{background:var(--bg2);border:1px solid var(--line);border-radius:999px;padding:6px 12px;font-size:14px}
+  .micbtn{width:84px;height:84px;border-radius:50%;font-size:34px;background:var(--accent);color:#241a05;margin:10px auto;display:block}
+  .micbtn.live{background:var(--danger);color:#fff;animation:pulse 1s infinite}
+  @keyframes pulse{0%{box-shadow:0 0 0 0 rgba(224,86,75,.6)}100%{box-shadow:0 0 0 18px rgba(224,86,75,0)}}
+  .chatlog{text-align:left;max-height:300px;overflow:auto}
+  .chatlog .msg{margin:8px 0;padding:10px 12px;border-radius:12px;background:var(--bg2);line-height:1.45}
+  .chatlog .msg.bara{background:#3a2c15}
+  .chatlog .msg .who{font-size:12px;color:var(--accent);display:block;margin-bottom:2px}
+  .nav{position:fixed;left:0;right:0;bottom:0;background:#1d160b;border-top:1px solid var(--line);display:flex;justify-content:space-around;padding:8px 4px calc(8px + env(safe-area-inset-bottom))}
+  .nav button{background:none;color:var(--muted);font-size:13px;padding:8px 4px;border-radius:10px}
+  .nav button.on{color:var(--accent)}
+  .xpbar{height:10px;background:var(--bg2);border-radius:99px;overflow:hidden;margin:6px 0}
+  .xpbar i{display:block;height:100%;background:var(--accent)}
+  .toggle{display:flex;align-items:center;gap:10px;margin:10px 0}
+  .toggle input{width:auto;margin:0;accent-color:var(--accent)}
+  .word-big{font-size:30px;font-weight:800;text-align:center;margin:10px 0}
+</style>
+</head>
+<body>
+
+<!-- ===== LOGIN / CADASTRO ===== -->
+<div id="authScreen">
+  <div class="stage">
+    <div class="bara-wrap" id="baraAuth"><svg viewBox="0 0 300 220" aria-label="Bara, a capivara">
+      <ellipse cx="70" cy="52" rx="26" ry="22" fill="#8a6b4a"/><ellipse cx="70" cy="52" rx="14" ry="11" fill="#6b4f33"/>
+      <ellipse cx="230" cy="52" rx="26" ry="22" fill="#8a6b4a"/><ellipse cx="230" cy="52" rx="14" ry="11" fill="#6b4f33"/>
+      <rect x="35" y="40" width="230" height="165" rx="90" fill="#8a6b4a"/>
+      <ellipse cx="150" cy="185" rx="70" ry="22" fill="#a0805c"/>
+      <circle class="bara-eye" cx="105" cy="105" r="12" fill="#1d160b"/><circle cx="109" cy="101" r="4" fill="#fff"/>
+      <circle class="bara-eye" cx="195" cy="105" r="12" fill="#1d160b"/><circle cx="199" cy="101" r="4" fill="#fff"/>
+      <ellipse cx="150" cy="140" rx="30" ry="20" fill="#6b4f33"/>
+      <circle cx="138" cy="136" r="3.5" fill="#3a2a18"/><circle cx="162" cy="136" r="3.5" fill="#3a2a18"/>
+      <ellipse class="bara-mouth" cx="150" cy="168" rx="18" ry="7" fill="#3a2a18"/>
+      <circle class="bara-cheek" cx="80" cy="140" r="12" fill="#e0564b" opacity="0"/><circle class="bara-cheek" cx="220" cy="140" r="12" fill="#e0564b" opacity="0"/>
+    </svg></div>
+    <h1>Bara</h1>
+    <p>Sua capivara professora de idiomas. Ela pergunta, ouve você falar e corrige na hora.</p>
+  </div>
+  <div class="card">
+    <h2 id="authTitle">Entrar</h2>
+    <div id="regFields" class="hidden">
+      <label>Seu nome</label>
+      <input id="regName" placeholder="Ex.: Alex" autocomplete="name">
+      <label>Você é menino ou menina?</label>
+      <select id="regGender"><option value="">Escolhe aqui</option><option value="male">Menino</option><option value="female">Menina</option></select>
+    </div>
+    <label>E-mail</label>
+    <input id="authEmail" type="email" placeholder="voce@email.com" autocomplete="email">
+    <label>Senha</label>
+    <input id="authPass" type="password" placeholder="Mín. 8 caracteres, com maiúscula, minúscula e número" autocomplete="current-password">
+    <p class="muted" id="authErr"></p>
+    <button id="authGo" style="width:100%">Entrar</button>
+    <p class="center"><a href="#" id="authSwitch" style="color:var(--accent)">Ainda não tenho conta — criar uma</a></p>
+  </div>
+</div>
+
+<!-- ===== INÍCIO ===== -->
+<div id="homeScreen" class="hidden">
+  <h1>Oi, <span id="homeName">você</span>! 🦫</h1>
+  <p class="muted">A Bara está pronta para conversar com você.</p>
+  <div class="card">
+    <div class="row" style="justify-content:space-between"><b id="homeXp">0 XP</b><span id="homeCoins">🪙 0</span><span id="homeLevel">Nível —</span></div>
+    <div class="xpbar"><i id="homeXpBar" style="width:0%"></i></div>
+    <div class="row"><span class="muted">Idioma:</span>
+      <button class="pill langBtn on" data-lang="en">🇺🇸 Inglês</button>
+      <button class="pill langBtn" data-lang="es">🇪🇸 Espanhol</button>
+      <button class="pill langBtn" data-lang="fr">🇫🇷 Francês</button>
+      <button class="pill langBtn" data-lang="it">🇮🇹 Italiano</button>
+    </div>
+  </div>
+  <div class="card center">
+    <div class="bara-wrap" id="baraHome"></div>
+    <p id="homeHint">Escolhe um modo abaixo e a Bara começa a falar com você.</p>
+  </div>
+  <div class="card">
+    <h2>Vamos praticar?</h2>
+    <div class="row">
+      <button data-mode="ask">❓ Perguntas da Bara</button>
+      <button data-mode="talk" class="ghost">💬 Conversa livre</button>
+      <button data-mode="trap" class="ghost">🪤 Frases-armadilha</button>
+    </div>
+    <p class="muted">Perguntas da Bara: ela pergunta uma palavra, você responde falando. Cada acerto vale +10 XP. Conversa livre: fala com ela sobre o que quiser. Frases-armadilha: repete as frases que todo mundo erra.</p>
+  </div>
+  <div class="card">
+    <div class="toggle"><input type="checkbox" id="filterToggle" checked><label for="filterToggle">Bara sem filtro (ela xinga de brincadeira quando você erra)</label></div>
+    <div class="toggle"><input type="checkbox" id="ptToggle" checked><label for="ptToggle">Explicar em português</label></div>
+    <button class="ghost" id="logoutBtn">Sair da conta</button>
+  </div>
+</div>
+
+<!-- ===== PALCO (modos) ===== -->
+<div id="stageScreen" class="hidden">
+  <div class="stage">
+    <div class="bara-wrap" id="baraStage"></div>
+    <div class="bubble" id="bubble">Oi! Vamos lá?</div>
+    <div class="status" id="status"></div>
+    <div class="heard" id="heard"></div>
+    <div class="score" id="score"></div>
+  </div>
+  <div class="card">
+    <button class="micbtn" id="micBtn" title="Falar">🎙️</button>
+    <div class="row" style="justify-content:center">
+      <input id="typeInput" placeholder="Ou digita aqui a resposta..." style="flex:1;min-width:180px">
+      <button id="sendBtn">Enviar</button>
+    </div>
+    <div class="row" style="justify-content:center;margin-top:10px">
+      <button class="ghost" id="hearBtn">🔊 Ouvir de novo</button>
+      <button class="ghost" id="skipBtn">Pular ⏭️</button>
+      <button class="ghost" id="exitBtn">Sair</button>
+    </div>
+    <div class="chatlog hidden" id="chatlog"></div>
+  </div>
+</div>
+
+<!-- ===== RANKING ===== -->
+<div id="rankScreen" class="hidden">
+  <h1>Ranking 🏆</h1>
+  <div class="card" id="rankList"><p class="muted">Carregando...</p></div>
+</div>
+
+<nav class="nav hidden" id="nav">
+  <button data-nav="home" class="on">🏠 Início</button>
+  <button data-nav="ask">❓ Perguntas</button>
+  <button data-nav="talk">💬 Conversa</button>
+  <button data-nav="rank">🏆 Ranking</button>
+</nav>
+
+<script>
+"use strict";
+
+// ---------- Dados ----------
+const LANGS = { en: { name: "inglês", flag: "🇺🇸", code: "en-US" }, es: { name: "espanhol", flag: "🇪🇸", code: "es-ES" }, fr: { name: "francês", flag: "🇫🇷", code: "fr-FR" }, it: { name: "italiano", flag: "🇮🇹", code: "it-IT" } };
+// Banco de vocabulário: [palavra no idioma, significado em português, sinônimos aceitos]
+const WORDS = {
+  en: [["butterfly","borboleta"],["fly","voar","mosca"],["dog","cachorro"],["cat","gato"],["house","casa"],["water","água"],["bread","pão"],["car","carro"],["book","livro"],["school","escola"],["friend","amigo","amiga"],["love","amor","amar"],["happy","feliz"],["food","comida"],["morning","manhã"],["night","noite"],["sun","sol"],["moon","lua"],["rain","chuva"],["tree","árvore"],["bird","pássaro"],["fish","peixe"],["milk","leite"],["coffee","café"]],
+  es: [["mariposa","borboleta"],["perro","cachorro"],["gato","gato"],["casa","casa"],["agua","água"],["pan","pão"],["coche","carro"],["libro","livro"],["escuela","escola"],["amigo","amigo"],["amor","amor"],["feliz","feliz"],["comida","comida"],["mañana","manhã"],["noche","noite"],["sol","sol"],["luna","lua"],["lluvia","chuva"],["árbol","árvore"],["pájaro","pássaro"],["pez","peixe"],["leche","leite"],["café","café"],["gracias","obrigado","obrigada"]],
+  fr: [["papillon","borboleta"],["chien","cachorro"],["chat","gato"],["maison","casa"],["eau","água"],["pain","pão"],["voiture","carro"],["livre","livro"],["école","escola"],["ami","amigo"],["amour","amor"],["heureux","feliz"],["nourriture","comida"],["matin","manhã"],["nuit","noite"],["soleil","sol"],["lune","lua"],["pluie","chuva"],["arbre","árvore"],["oiseau","pássaro"],["poisson","peixe"],["lait","leite"],["café","café"],["merci","obrigado","obrigada"]],
+  it: [["farfalla","borboleta"],["cane","cachorro"],["gatto","gato"],["casa","casa"],["acqua","água"],["pane","pão"],["macchina","carro"],["libro","livro"],["scuola","escola"],["amico","amigo"],["amore","amor"],["felice","feliz"],["cibo","comida"],["mattina","manhã"],["notte","noite"],["sole","sol"],["luna","lua"],["pioggia","chuva"],["albero","árvore"],["uccello","pássaro"],["pesce","peixe"],["latte","leite"],["caffè","café"],["grazie","obrigado","obrigada"]],
+};
+// Frases-armadilha: [frase certa no idioma, dica em português, erro comum]
+const TRAPS = {
+  en: [["I'm fine","Estou bem","não diga 'I'm fire' (estou pegando fogo)"],["beach","praia","cuidado: 'bitch' é palavrão"],["sheet","lençol","não diga 'shit'"],["fork","garfo","não diga a palavra feia que rima"],["peace","paz","não diga 'piss'"],["sheep","ovelha","não diga 'ship' (navio)"],["foot","pé","não diga 'food' (comida)"],["Wi-Fi","Wi-Fi","diga 'uái-fái', não 'ui-fi'"],["I don't care","não me importo","não diga 'iron care'"],["I'm on fire","estou pegando fogo","só diga isso se for verdade!"]],
+  es: [["perro","cachorro","o 'rr' é forte, como em 'carro'"],["jamón","presunto","o 'j' é como um 'r' forte"],["gracias","obrigado","o 'c' antes de 'i' soa como 's'"],["buenos días","bom dia","não diga 'buenas dias'"],["¿Cómo estás?","como você está?","não diga 'como estas' sem o acento"],["playa","praia","o 'y' soa como 'j' suave"],["coche","carro","não diga 'côche'"],["mañana","amanhã","o 'ñ' soa como 'nh'"],["zapato","sapato","o 'z' soa como 's'"],["hola","olá","o 'h' é mudo, não se diz 'rola'"]],
+  fr: [["bonjour","bom dia","o 'n' final quase some"],["merci","obrigado","o 'r' é na garganta"],["je t'aime","eu te amo","diga 'jê téme', não 'je taime'"],["s'il vous plaît","por favor","diga devagar: 'sil vu plé'"],["au revoir","tchau","o 'r' final quase some"],["croissant","croissant","o 'oi' soa como 'uá'"],["je suis fatigué","estou cansado","não diga 'fatigué' com 'g' forte"],["chat","gato","o 't' final não se diz"],["eau","água","se diz só 'ô'"],["oui","sim","se diz 'uí'"]],
+  it: [["buongiorno","bom dia","diga 'buondjorno'"],["grazie","obrigado","o 'z' soa como 'tsi'"],["ti amo","eu te amo","diga 'ti ámo'"],["per favore","por favor","o 'e' final sempre se diz"],["arrivederci","tchau","o 'rr' é forte"],["ciao","oi / tchau","diga 'tchau'"],["scusi","com licença","o 'sc' antes de 'u' soa como 'scu'"],["pizza","pizza","o 'zz' soa como 'tsi'"],["acqua","água","o 'cq' soa como 'k'"],["amore","amor","o 'e' final sempre se diz"]],
+};
+const GUIDED = {
+  intro: ["Como você está hoje?", "O que você gosta de fazer no tempo livre?", "Me conta uma coisa boa que aconteceu com você hoje."],
+  cafe: ["O que você quer beber?", "Você gosta de café ou prefere chá?", "Me pede um pão com manteiga, por favor."],
+  viagem: ["Para onde você quer viajar?", "O que você leva na mala?", "Como se pede ajuda em um aeroporto?"],
+};
+// ---------- Estado ----------
+const $ = (id) => document.getElementById(id);
+const state = {
+  token: localStorage.getItem("baraToken") || null,
+  user: null, progress: null, lang: "en", mode: null,
+  q: null, qIndex: 0, qTotal: 10, correct: 0, wrong: 0, roundXp: 0,
+  combo: 0, errors: 0, speaking: false, listening: false,
+  lastSpoken: "", expected: null, expectedAlt: [], silenceTimer: null,
+  talkTheme: "intro", talkStep: 0, history: [], recog: null,
+};
+// ---------- Utilidades ----------
+function norm(s){ return String(s||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9' ]/g," ").replace(/\s+/g," ").trim(); }
+function g(male, female){ return state.progress && state.progress.gender === "female" ? female : male; }
+function firstName(n){ return String(n||"").trim().split(/\s+/)[0] || "você"; }
+function shuffle(a){ a=[...a]; for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; }
+function sim(a,b){ a=norm(a); b=norm(b); if(!a||!b) return 0; if(a===b) return 1; const d=lev(a,b); return 1 - d/Math.max(a.length,b.length); }
+function lev(a,b){ const m=a.length,n=b.length,dp=Array.from({length:m+1},(_,i)=>[i,...Array(n).fill(0)]); for(let j=0;j<=n;j++) dp[0][j]=j; for(let i=1;i<=m;i++) for(let j=1;j<=n;j++) dp[i][j]=Math.min(dp[i-1][j]+1,dp[i][j-1]+1,dp[i-1][j-1]+(a[i-1]===b[j-1]?0:1)); return dp[m][n]; }
+async function api(path, opts){
+  const r = await fetch(path, { headers: { "Content-Type":"application/json", ...(state.token?{"Authorization":"Bearer "+state.token}:{}) }, ...(opts||{}) });
+  const j = await r.json().catch(()=>({}));
+  if(!r.ok) throw new Error(j.error || ("Erro "+r.status));
+  return j;
+}
+let saveTimer=null;
+function saveProgress(){ clearTimeout(saveTimer); saveTimer=setTimeout(()=>{ if(state.token&&state.progress) api("/api/progress",{method:"POST",body:JSON.stringify({progress:state.progress})}).catch(()=>{}); },400); }
+function addXp(n, coins){ state.progress.xp=(state.progress.xp||0)+n; state.progress.coins=(state.progress.coins||0)+(coins||0); state.roundXp+=n; renderHome(); saveProgress(); }
+function markAnswered(kind, id){ const k = kind==="ask"?"askAnswered":"trapAnswered"; state.progress[k][state.lang]=state.progress[k][state.lang]||[]; if(!state.progress[k][state.lang].includes(id)) state.progress[k][state.lang].push(id); }
+function unseen(kind, list){ const k = kind==="ask"?"askAnswered":"trapAnswered"; const seen = new Set((state.progress[k]&&state.progress[k][state.lang])||[]); return list.filter((_,i)=>!seen.has(String(i))); }
+// ---------- Bara (desenho) ----------
+const BARA_SVG = document.querySelector("#baraAuth svg").outerHTML;
+$("baraHome").innerHTML = BARA_SVG; $("baraStage").innerHTML = BARA_SVG;
+function baraWrap(){ return $("stageScreen").classList.contains("hidden") ? $("baraHome") : $("baraStage"); }
+function setMood(happy){ const w=baraWrap(); if(w) w.classList.toggle("mood-happy", !!happy); }
+function blink(){ const w=baraWrap(); if(!w) return; w.classList.add("blink"); setTimeout(()=>w.classList.remove("blink"),150); }
+setInterval(blink, 4200);
+// ---------- Voz ----------
+let voiceFailed=false;
+function pickVoice(langCode){
+  const vs = speechSynthesis.getVoices();
+  return vs.find(v=>v.lang && v.lang.toLowerCase().startsWith(langCode.toLowerCase())) || vs.find(v=>v.lang && v.lang.toLowerCase().startsWith(langCode.slice(0,2))) || null;
+}
+function speak(text, lang, onend){
+  // lang: "pt" (português) ou código do idioma praticado
+  stopListen();
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  const code = lang==="pt" ? "pt-BR" : LANGS[state.lang].code;
+  u.lang = code;
+  const v = pickVoice(code); if(v) u.voice=v;
+  u.rate = 0.95;
+  state.speaking = true; voiceFailed=false;
+  const wrap = baraWrap(); if(wrap) wrap.classList.add("speaking");
+  setStatus("A Bara está falando...");
+  u.onend = u.onerror = () => {
+    state.speaking=false; if(wrap) wrap.classList.remove("speaking");
+    if(u.onerror) { voiceFailed=true; setStatus("⚠️ Não consegui falar em voz alta — lê a resposta dela aqui em cima.", true); }
+    if(onend) onend();
+  };
+  speechSynthesis.speak(u);
+  // Segurança: se a voz não terminar em 12s, destrava.
+  setTimeout(()=>{ if(state.speaking && !speechSynthesis.speaking){ state.speaking=false; if(wrap) wrap.classList.remove("speaking"); if(onend) onend(); } }, 12000);
+}
+function speakBilingual(langText, ptText, after){
+  // Fala no idioma e depois explica em português, como a Bara faz.
+  speak(langText, state.lang, ()=>{
+    if(ptText && state.progress.baraPT) speak(ptText, "pt", after);
+    else if(after) after();
+  });
+}
+function setStatus(t, warn){ const el=$("status"); el.textContent=t||""; el.classList.toggle("listening", /ouvindo|fala/i.test(t||"") && !warn); }
+function say(text, pt, after){ $("bubble").innerHTML = escapeHtml(text) + (pt && state.progress.baraPT ? '<span class="pt">'+escapeHtml(pt)+"</span>" : ""); speakBilingual(text, pt, after); }
+function escapeHtml(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+// ---------- Microfone ----------
+function micSupported(){ return !!(window.SpeechRecognition || window.webkitSpeechRecognition); }
+function stopListen(){ if(state.recog){ try{ state.recog.abort(); }catch(e){} state.recog=null; } state.listening=false; const b=$("micBtn"); if(b) b.classList.remove("live"); clearTimeout(state.silenceTimer); }
+function openMic(expectedLang, onHeard){
+  // Só abre quando a Bara terminou de falar (ela nunca se ouve).
+  if(state.speaking){ setTimeout(()=>openMic(expectedLang, onHeard), 400); return; }
+  if(!micSupported()){ setStatus("Seu navegador não tem microfone de voz — digita a resposta abaixo."); return; }
+  stopListen();
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  const rec = new SR();
+  state.recog = rec;
+  rec.lang = expectedLang;
+  rec.interimResults = true; rec.continuous = false; rec.maxAlternatives = 3;
+  state.listening = true;
+  $("micBtn").classList.add("live");
+  setStatus("🎙️ Sua vez — estou te ouvindo. Fala aí!");
+  clearTimeout(state.silenceTimer);
+  state.silenceTimer = setTimeout(()=>{ if(state.listening && state.mode){ stopListen(); say("Oi? Não ouvi nada, "+g("menino","menina")+". Fala de novo que eu estou ouvindo.", null, ()=>openMic(expectedLang, onHeard)); } }, 20000);
+  rec.onresult = (e)=>{
+    let finalTxt="", interim="";
+    for(let i=e.resultIndex;i<e.results.length;i++){ const r=e.results[i]; if(r.isFinal) finalTxt += r[0].transcript + " "; else interim += r[0].transcript; }
+    if(interim) $("heard").textContent = "🗣️ "+interim;
+    if(finalTxt){ const heard = finalTxt.trim(); $("heard").textContent = "🗣️ "+heard; stopListen(); onHeard(heard); }
+  };
+  rec.onerror = (e)=>{
+    stopListen();
+    if(e.error==="not-allowed" || e.error==="service-not-allowed"){ setStatus("O microfone está bloqueado — permite o acesso ou digita a resposta."); }
+    else if(e.error==="no-speech"){ setStatus("Não ouvi nada. Tenta de novo ou digita."); }
+    else setStatus("O microfone falhou ("+e.error+"). Digita a resposta que eu entendo.");
+  };
+  rec.onend = ()=>{ state.listening=false; $("micBtn").classList.remove("live"); };
+  try{ rec.start(); }catch(e){ stopListen(); setStatus("Não consegui abrir o microfone — digita a resposta."); }
+}
+function isEcho(heard){
+  // Descarta o eco da própria voz da Bara — MAS nunca descarta uma
+  // resposta que bate com o esperado (erro nunca é eco).
+  if(!state.lastSpoken) return false;
+  if(state.expected && state.expectedAlt){
+    const all=[state.expected, ...state.expectedAlt];
+    if(all.some(a=>sim(heard,a)>0.6)) return false;
+  }
+  return sim(heard, state.lastSpoken) > 0.6;
+}
+
+// ---------- Reações da Bara ----------
+const PRAISE = [
+  (w)=>"Boa, "+g("menino","menina")+"! Você acertou!",
+  ()=> "Isso aí! Muito bem!",
+  ()=> "Perfeito! Você está arrasando!",
+  ()=> "É isso! Que orgulho de você!",
+  ()=> "Acertou em cheio! Continua assim!",
+];
+const SWEAR = [
+  (w)=>"Porra, "+g("cara","mina")+"! Não é possível tanta burrice assim! '"+w+"' é isso, caralho!",
+  ()=> "Meu Deus, "+g("menino","menina")+"! Presta atenção, pelo amor de Deus!",
+  ()=> "Não, não, não! De novo não! Escuta direito dessa vez!",
+];
+function praise(){ return PRAISE[Math.floor(Math.random()*PRAISE.length)](); }
+function scold(right){ if(!state.progress.swear) return null; if(state.errors>=2) return SWEAR[Math.floor(Math.random()*SWEAR.length)](right) + " Você é "+g("burro","burra")+" mesmo, hein? Aprende direito!"; return SWEAR[Math.floor(Math.random()*SWEAR.length)](right); }
+function renderScore(){
+  if(!state.mode) { $("score").innerHTML=""; return; }
+  $("score").innerHTML = "<span>✅ "+state.correct+" acertos</span><span>❌ "+state.wrong+" erros</span><span>Pergunta "+Math.min(state.qIndex+1,state.qTotal)+" de "+state.qTotal+"</span><span>+ "+state.roundXp+" XP</span>";
+}
+// ---------- Modo: Perguntas da Bara ----------
+function startAsk(){
+  state.mode="ask"; state.qIndex=0; state.correct=0; state.wrong=0; state.roundXp=0; state.errors=0;
+  showStage("Perguntas da Bara");
+  say("Oi, "+firstName(state.user && state.user.name)+"! Eu vou te perguntar umas palavras e você me responde falando, tá bom? Cada acerto vale 10 XP!", null, ()=>nextAsk());
+}
+function nextAsk(){
+  if(state.qIndex >= state.qTotal){
+    state.progress.askDone=(state.progress.askDone||0)+1; addXp(20, 10); saveProgress();
+    say("Fim da rodada! Você fez "+state.correct+" acertos e ganhou "+state.roundXp+" XP! Quer outra rodada?", "Rodada completa! +20 XP de bônus.", ()=>{ state.qIndex=0; state.correct=0; state.wrong=0; state.roundXp=0; state.errors=0; renderScore(); setStatus("Toca em 'Pular' para começar outra rodada, ou 'Sair' para voltar."); });
+    renderScore(); return;
+  }
+  const bank = WORDS[state.lang];
+  let pool = unseen("ask", bank);
+  if(pool.length===0){ say("Você já respondeu todas as palavras desse idioma! Vou começar um ciclo novo misturado.", null, ()=>{ state.progress.askAnswered[state.lang]=[]; saveProgress(); nextAsk(); }); return; }
+  const item = pool[Math.floor(Math.random()*pool.length)];
+  const idx = bank.indexOf(item);
+  const dir = Math.random()<0.5 ? "toPt" : "toLang";
+  state.q = { idx, item, dir };
+  state.expected = dir==="toPt" ? item[1] : item[0];
+  state.expectedAlt = dir==="toPt" ? (item.slice(2)) : [];
+  renderScore();
+  const qText = dir==="toPt" ? "O que significa '"+item[0]+"'?" : "Como se diz '"+item[1]+"' em "+LANGS[state.lang].name+"?";
+  const qSpoken = dir==="toPt" ? item[0] : item[1];
+  state.lastSpoken = qText;
+  $("bubble").innerHTML = escapeHtml(qText) + '<span class="pt">Responde falando ou digitando. Cada acerto vale +10 XP.</span>';
+  // Pergunta em voz alta no idioma, depois a dica em português.
+  speak(dir==="toPt" ? qSpoken : qSpoken, dir==="toPt" ? state.lang : "pt", ()=>{
+    if(state.progress.baraPT) speak(qText, "pt", ()=>waitAnswer());
+    else waitAnswer();
+  });
+}
+function waitAnswer(){
+  if(!state.mode) return;
+  openMic(state.q && state.q.dir==="toPt" ? "pt-BR" : LANGS[state.lang].code, handleAnswer);
+}
+function handleAnswer(heard){
+  if(!state.q) return;
+  if(isEcho(heard)){ setStatus("Isso foi o eco da minha voz — fala a sua resposta de novo."); openMic(state.q.dir==="toPt"?"pt-BR":LANGS[state.lang].code, handleAnswer); return; }
+  if(!norm(heard)){ say("Não entendi direito, "+g("menino","menina")+". Pode falar de novo?", null, ()=>waitAnswer()); return; }
+  checkAnswer(heard);
+}
+function checkAnswer(heard){
+  const q=state.q; if(!q) return;
+  const ok = sim(heard, state.expected)>0.6 || state.expectedAlt.some(a=>sim(heard,a)>0.6);
+  markAnswered("ask", String(q.idx));
+  if(ok){
+    state.correct++; state.errors=0; state.combo++;
+    if(state.combo>state.progress.bestCombo) state.progress.bestCombo=state.combo;
+    addXp(10, 5);
+    setMood(true);
+    const p = praise();
+    say(p+" '"+state.expected+"' está certinho! Próxima!", null, ()=>{ setMood(false); state.qIndex++; renderScore(); nextAsk(); });
+  } else {
+    state.wrong++; state.errors++; state.combo=0;
+    const right = state.expected;
+    const s = scold(right);
+    const corr = s ? s : "Quase! O certo é '"+right+"'. Tenta lembrar na próxima!";
+    say(corr, "O certo é '"+right+"'.", ()=>{ state.qIndex++; renderScore(); nextAsk(); });
+  }
+  saveProgress();
+}
+// ---------- Modo: Frases-armadilha ----------
+function startTrap(){
+  state.mode="trap"; state.qIndex=0; state.correct=0; state.wrong=0; state.roundXp=0; state.errors=0;
+  showStage("Frases-armadilha");
+  say("Essas são as frases que todo mundo erra! Eu falo uma e você repete igualzinho. Se errar, eu te corrijo na hora.", null, ()=>nextTrap());
+}
+function nextTrap(){
+  if(state.qIndex >= state.qTotal){
+    state.progress.trapDone=(state.progress.trapDone||0)+1; addXp(20, 10); saveProgress();
+    say("Fim da rodada! Você acertou "+state.correct+" de "+state.qTotal+" frases-armadilha!", "Rodada completa! +20 XP de bônus.", ()=>{ state.qIndex=0; state.correct=0; state.wrong=0; state.roundXp=0; state.errors=0; renderScore(); });
+    renderScore(); return;
+  }
+  const bank = TRAPS[state.lang];
+  let pool = unseen("trap", bank);
+  if(pool.length===0){ state.progress.trapAnswered[state.lang]=[]; saveProgress(); pool=bank; }
+  const item = pool[Math.floor(Math.random()*pool.length)];
+  const idx = bank.indexOf(item);
+  state.q = { idx, item, dir: "trap" };
+  state.expected = item[0]; state.expectedAlt = [];
+  renderScore();
+  state.lastSpoken = item[0];
+  $("bubble").innerHTML = escapeHtml("Repete comigo: <b>"+item[0]+"</b>") + '<span class="pt">'+escapeHtml(item[1])+" — "+escapeHtml(item[2])+"</span>";
+  speak(item[0], state.lang, ()=>{ if(state.progress.baraPT) speak("Repete comigo: "+item[0], "pt", ()=>waitAnswer()); else waitAnswer(); });
+}
+function checkTrap(heard){
+  const q=state.q; if(!q) return;
+  const ok = sim(heard, state.expected) > 0.65;
+  markAnswered("trap", String(q.idx));
+  if(ok){
+    state.correct++; state.errors=0; state.combo++;
+    if(state.combo>state.progress.bestCombo) state.progress.bestCombo=state.combo;
+    addXp(10, 5); setMood(true);
+    say(praise()+" Você falou '"+state.expected+"' certinho!", null, ()=>{ setMood(false); state.qIndex++; renderScore(); nextTrap(); });
+  } else {
+    state.wrong++; state.errors++; state.combo=0;
+    const s = scold(state.expected);
+    const corr = s ? s : "Quase! O certo é '"+state.expected+"'. Escuta de novo e repete comigo!";
+    say(corr, "O certo é '"+state.expected+"' — "+q.item[2], ()=>{ state.qIndex++; renderScore(); nextTrap(); });
+  }
+  saveProgress();
+}
+// ---------- Modo: Conversa livre ----------
+function startTalk(){
+  state.mode="talk"; state.talkStep=0; state.history=[];
+  showStage("Conversa livre");
+  $("chatlog").classList.remove("hidden");
+  $("chatlog").innerHTML="";
+  say("Oi, "+firstName(state.user && state.user.name)+"! Vamos conversar em "+LANGS[state.lang].name+"? Me responde falando. Para começar: como você está hoje?", null, ()=>waitAnswer());
+}
+function talkLog(who, text){ const d=document.createElement("div"); d.className="msg "+(who==="bara"?"bara":""); d.innerHTML='<span class="who">'+(who==="bara"?"🦫 Bara":"Você")+"</span>"+escapeHtml(text); $("chatlog").appendChild(d); $("chatlog").scrollTop=$("chatlog").scrollHeight; }
+async function handleTalk(heard){
+  if(!state.q && state.mode!=="talk") return;
+  if(isEcho(heard)){ setStatus("Isso foi o eco da minha voz — fala de novo."); waitAnswer(); return; }
+  if(!norm(heard)){ say("Não entendi direito. Pode falar de novo?", null, ()=>waitAnswer()); return; }
+  talkLog("you", heard);
+  state.history.push({role:"user", text:heard});
+  // Tenta a IA; se não tiver chave ou falhar, segue o roteiro guiado.
+  let ai=null;
+  try{
+    const ctrl=new AbortController(); const t=setTimeout(()=>ctrl.abort(),12000);
+    const r=await api("/api/chat",{method:"POST",signal:ctrl.signal,body:JSON.stringify({message:heard,lang:state.lang,history:state.history.slice(-8),userName:firstName(state.user&&state.user.name),heavy:state.progress.swear,gender:state.progress.gender})});
+    clearTimeout(t); ai=r;
+  }catch(e){ ai=null; }
+  if(ai && ai.reply_lang){
+    state.history.push({role:"bara", text:ai.reply_lang});
+    talkLog("bara", ai.reply_lang+(ai.reply_pt?" — "+ai.reply_pt:""));
+    state.progress.talkDone=(state.progress.talkDone||0)+1; addXp(5,2); saveProgress();
+    say(ai.reply_lang, ai.reply_pt || null, ()=>waitAnswer());
+  } else {
+    const theme = GUIDED[state.talkTheme] || GUIDED.intro;
+    const next = theme[state.talkStep % theme.length]; state.talkStep++;
+    const reply = "Boa! "+(ai===null?"":"")+"Agora me responde: "+next;
+    state.history.push({role:"bara", text:reply});
+    talkLog("bara", reply);
+    state.progress.talkDone=(state.progress.talkDone||0)+1; addXp(5,2); saveProgress();
+    say(next, "Agora me responde essa:", ()=>waitAnswer());
+  }
+}
+// ---------- Telas ----------
+function show(id){ ["authScreen","homeScreen","stageScreen","rankScreen"].forEach(s=>$(s).classList.toggle("hidden", s!==id)); $("nav").classList.toggle("hidden", id==="authScreen"); }
+function showStage(title){
+  show("stageScreen");
+  $("chatlog").classList.add("hidden");
+  $("heard").textContent=""; renderScore();
+  document.querySelectorAll("#nav button").forEach(b=>b.classList.remove("on"));
+}
+function renderHome(){
+  if(!state.progress) return;
+  $("homeName").textContent = firstName(state.user && state.user.name);
+  $("homeXp").textContent = (state.progress.xp||0)+" XP";
+  $("homeCoins").textContent = "🪙 "+(state.progress.coins||0);
+  $("homeLevel").textContent = "Nível "+(state.progress.level || "A1");
+  $("homeXpBar").style.width = Math.min(100, ((state.progress.xp||0)%100))+"%";
+  $("filterToggle").checked = state.progress.swear!==false;
+  $("ptToggle").checked = state.progress.baraPT!==false;
+}
+// ---------- Auth ----------
+let isRegister=false;
+$("authSwitch").onclick=(e)=>{ e.preventDefault(); isRegister=!isRegister; $("authTitle").textContent=isRegister?"Criar conta":"Entrar"; $("regFields").classList.toggle("hidden",!isRegister); $("authGo").textContent=isRegister?"Criar conta e entrar":"Entrar"; $("authSwitch").textContent=isRegister?"Já tenho conta — entrar":"Ainda não tenho conta — criar uma"; $("authErr").textContent=""; };
+$("authGo").onclick=async()=>{
+  const email=$("authEmail").value.trim(), pass=$("authPass").value;
+  $("authErr").textContent="";
+  try{
+    if(isRegister){
+      const name=$("regName").value.trim(), gender=$("regGender").value;
+      if(!gender){ $("authErr").textContent="Escolhe se você é menino ou menina."; return; }
+      const r=await api("/api/register",{method:"POST",body:JSON.stringify({name,email,password:pass,gender})});
+      state.token=r.token; state.user=r.user; state.progress=r.progress;
+    } else {
+      const r=await api("/api/login",{method:"POST",body:JSON.stringify({email,password:pass})});
+      state.token=r.token; state.user=r.user; state.progress=r.progress;
+    }
+    localStorage.setItem("baraToken", state.token);
+    state.lang=state.progress.language||"en";
+    syncLangButtons(); renderHome(); show("homeScreen");
+  }catch(e){ $("authErr").textContent=e.message; }
+};
+$("logoutBtn").onclick=async()=>{ try{ await api("/api/logout",{method:"POST"}); }catch(e){} state.token=null; localStorage.removeItem("baraToken"); stopListen(); show("authScreen"); };
+$("filterToggle").onchange=(e)=>{ state.progress.swear=e.target.checked; saveProgress(); };
+$("ptToggle").onchange=(e)=>{ state.progress.baraPT=e.target.checked; saveProgress(); };
+// ---------- Navegação ----------
+function syncLangButtons(){ document.querySelectorAll(".langBtn").forEach(b=>b.classList.toggle("on", b.dataset.lang===state.lang)); }
+document.querySelectorAll(".langBtn").forEach(b=>b.onclick=()=>{ state.lang=b.dataset.lang; if(state.progress){ state.progress.language=state.lang; saveProgress(); } syncLangButtons(); });
+document.querySelectorAll("[data-mode]").forEach(b=>b.onclick=()=>startMode(b.dataset.mode));
+document.querySelectorAll("[data-nav]").forEach(b=>b.onclick=()=>{
+  stopListen(); speechSynthesis.cancel(); state.mode=null;
+  document.querySelectorAll("#nav button").forEach(x=>x.classList.remove("on")); b.classList.add("on");
+  const n=b.dataset.nav;
+  if(n==="home") show("homeScreen");
+  else if(n==="rank") loadRank();
+  else startMode(n);
+});
+function startMode(m){
+  if(m==="ask") startAsk();
+  else if(m==="trap") startTrap();
+  else if(m==="talk") startTalk();
+}
+async function loadRank(){
+  show("rankScreen");
+  try{
+    const r=await api("/api/ranking");
+    $("rankList").innerHTML = r.ranking.length ? r.ranking.map((p,i)=>"<p><b>"+(i+1)+"º "+escapeHtml(p.name)+"</b> — "+p.xp+" XP · 🪙 "+(p.coins||0)+"</p>").join("") : "<p class='muted'>Ainda ninguém no ranking. Seja o primeiro!</p>";
+  }catch(e){ $("rankList").innerHTML="<p class='muted'>Não consegui carregar o ranking.</p>"; }
+}
+$("exitBtn").onclick=()=>{ stopListen(); speechSynthesis.cancel(); state.mode=null; state.q=null; show("homeScreen"); };
+$("skipBtn").onclick=()=>{ stopListen(); speechSynthesis.cancel(); if(state.mode==="ask"){ state.qIndex++; nextAsk(); } else if(state.mode==="trap"){ state.qIndex++; nextTrap(); } else if(state.mode==="talk"){ handleTalk("pular"); } };
+$("hearBtn").onclick=()=>{
+  if(state.mode==="ask" && state.q){ const q=state.q; const txt = q.dir==="toPt" ? q.item[0] : q.item[1]; speak(txt, q.dir==="toPt"?state.lang:"pt", ()=>waitAnswer()); }
+  else if(state.mode==="trap" && state.q){ speak(state.q.item[0], state.lang, ()=>waitAnswer()); }
+};
+$("micBtn").onclick=()=>{
+  if(state.listening){ stopListen(); setStatus("Microfone fechado."); return; }
+  if(state.mode==="talk") openMic(LANGS[state.lang].code, handleTalk);
+  else if(state.q) openMic(state.q.dir==="toPt"?"pt-BR":LANGS[state.lang].code, state.mode==="trap"? (h)=>{ if(isEcho(h)){ setStatus("Isso foi o eco — fala de novo."); waitAnswer(); } else if(!norm(h)){ say("Não entendi direito. Pode falar de novo?", null, ()=>waitAnswer()); } else checkTrap(h); } : handleAnswer);
+};
+$("sendBtn").onclick=()=>{ const v=$("typeInput").value.trim(); if(!v) return; $("typeInput").value=""; $("heard").textContent="⌨️ "+v; stopListen(); if(state.mode==="talk") handleTalk(v); else if(state.mode==="trap") checkTrap(v); else checkAnswer(v); };
+$("typeInput").addEventListener("keydown",(e)=>{ if(e.key==="Enter") $("sendBtn").click(); });
+// ---------- Início ----------
+(async()=>{
+  if(state.token){
+    try{
+      const r=await api("/api/me");
+      state.user=r.user; state.progress=r.progress; state.lang=state.progress.language||"en";
+      syncLangButtons(); renderHome(); show("homeScreen");
+    }catch(e){ state.token=null; localStorage.removeItem("baraToken"); show("authScreen"); }
+  } else show("authScreen");
+})();
+</script>
+</body>
+</html>
