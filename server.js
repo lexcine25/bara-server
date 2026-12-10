@@ -1,0 +1,438 @@
+/**
+ * Bara — backend único para web e APK (conta única).
+ *
+ * Zero dependências externas: só módulos nativos do Node (>= 18).
+ * - POST /api/register {name, email, password, gender} -> 201 {token, user}
+ *   gender: "male" (menino) ou "female" (menina) — a Bara fala com a
+ *   pessoa no gênero certo. O formulário exige, mas o servidor aceita
+ *   ausente (null) para não quebrar clientes antigos.
+ * - POST /api/login    {email, password}        -> 200 {token, user}
+ * - POST /api/logout   (Bearer)                 -> 200 {ok:true}
+ * - GET  /api/me       (Bearer)                 -> 200 {user, progress}
+ * - POST /api/progress (Bearer) {progress}      -> 200 {progress}
+ * - GET  /api/ranking                           -> 200 {ranking:[{name,xp,level}]}
+ * - POST /api/chat     {message, lang, history?, userName?, heavy?}
+ *                                              -> 200 {reply_pt, reply_lang, correction}
+ *   (IA da Bara via Google Gemini, chave em GEMINI_API_KEY. Sem chave
+ *    devolve 503 e o app continua no modo guiado, sem travar.)
+ * - GET  /health                                -> 200 {ok:true}
+ *
+ * Senhas: scrypt com salt aleatório (nunca em texto puro).
+ * Sessão: token aleatório de 32 bytes, válido por 30 dias.
+ * Banco: arquivo JSON em ./data/bara.json, salvo com escrita atómica
+ * (ficheiro temporário + rename) e fila de escritas sequencial.
+ * O frontend (public/index.html) é servido na mesma origem, por isso
+ * o APK pode apontar para a URL publicada e usar a MESMA conta da web.
+ */
+"use strict";
+
+const http = require("http");
+const fs = require("fs");
+const path = require("path");
+const crypto = require("crypto");
+
+const PORT = parseInt(process.env.PORT || "3000", 10);
+const HOST = process.env.HOST || "0.0.0.0";
+const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, "data");
+const DATA_FILE = path.join(DATA_DIR, "bara.json");
+const PUBLIC_DIR = path.join(__dirname, "public");
+const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias
+
+// ---------- IA da Bara (Google Gemini) ----------
+// Chave NUNCA em código, log ou resposta: só na variável de ambiente
+// GEMINI_API_KEY (no Railway: Variables). Sem ela, /api/chat devolve
+// 503 e o app continua no modo guiado.
+const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
+const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
+// Modelo de reserva: se o principal falhar com status não-OK (modelo
+// indisponível ou erro do Google), tenta uma vez com ele antes de desistir.
+const GEMINI_FALLBACK_MODEL = "gemini-1.5-flash";
+function geminiUrl(model) {
+  return "https://generativelanguage.googleapis.com/v1beta/models/" +
+    encodeURIComponent(model) + ":generateContent";
+}
+// Apaga qualquer coisa parecida com chave de API antes de registrar em log.
+function redactKey(text) {
+  return String(text || "").replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave oculta]");
+}
+const CHAT_MAX_MSG = 500;
+const CHAT_MAX_HISTORY = 8;
+// Anti-abuso simples: 20 chamadas de /api/chat por minuto por IP.
+const chatRate = new Map();
+function chatRateOk(ip) {
+  const now = Date.now();
+  const arr = (chatRate.get(ip) || []).filter((t) => now - t < 60000);
+  if (arr.length >= 20) { chatRate.set(ip, arr); return false; }
+  arr.push(now);
+  chatRate.set(ip, arr);
+  return true;
+}
+const LANG_NAMES = { en: "inglês", es: "espanhol", fr: "francês", it: "italiano" };
+function baraSystemPrompt(lang, userName, heavy, gender) {
+  const langName = LANG_NAMES[lang] || "inglês";
+  const genderLine = gender === "female"
+    ? "O usuário é mulher — trate-a sempre no feminino quando falar dela (ex.: \"menina\", \"burra\", \"esperta\", \"obrigada\")."
+    : gender === "male"
+    ? "O usuário é homem — trate-o sempre no masculino quando falar dele (ex.: \"menino\", \"burro\", \"esperto\", \"obrigado\")."
+    : "O usuário não informou se é homem ou mulher — evite palavras no masculino ou no feminino para se referir a ele; fale só \"você\".";
+  return [
+    "Você é a Bara, uma capivara professora de idiomas do aplicativo Bara.",
+    "O usuário se chama " + userName + " e está praticando " + langName + ".",
+    genderLine,
+    "Converse com ele em português e em " + langName + ": responda primeiro na língua que ele está praticando e depois explique em português.",
+    "Se ele errar a pronúncia ou a gramática, corrija com carinho, mostrando a frase certa e explicando rapidinho o erro.",
+    "Elogie os acertos com entusiasmo. Seja curta e leve: responda em 1 a 3 frases no total.",
+    heavy
+      ? "O usuário ligou o modo pesado ('Bara sem filtro'): pode xingar de brincadeira, em português, como uma amiga brava e engraçada — sem ofensa real, sem humilhação, sempre com carinho no fim."
+      : "Não use palavrão nenhum.",
+    "Nunca diga que você é uma IA do Google ou de outra empresa: você é a Bara, a capivara do Bara.",
+    "Responda SOMENTE com um JSON válido, sem nenhum texto fora dele, neste formato exato:",
+    "{\"reply_lang\": \"sua resposta na língua praticada\", \"reply_pt\": \"a mesma resposta explicada em português\", \"correction\": \"a frase certa do usuário, ou null se ele não errou nada\"}",
+  ].join("\n");
+}
+function parseGeminiText(text) {
+  const clean = String(text || "").replace(/```json|```/g, "").trim();
+  const start = clean.indexOf("{");
+  const end = clean.lastIndexOf("}");
+  if (start < 0 || end <= start) return null;
+  try {
+    const j = JSON.parse(clean.slice(start, end + 1));
+    if (typeof j.reply_pt !== "string" && typeof j.reply_lang !== "string") return null;
+    return {
+      reply_pt: String(j.reply_pt || j.reply_lang || "").slice(0, 600),
+      reply_lang: String(j.reply_lang || j.reply_pt || "").slice(0, 600),
+      correction: (typeof j.correction === "string" && j.correction) ? j.correction.slice(0, 300) : null,
+    };
+  } catch (e) { return null; }
+}
+// Uma tentativa de chamada ao Gemini com um modelo. Devolve o resultado
+// pronto ou { error: "badkey" | "notfound" | "busy" | "timeout" | "upstream" }.
+// O status HTTP e os primeiros 200 caracteres do corpo de erro vão para o
+// log do servidor (console.error) — nunca para a resposta ao cliente e
+// nunca com a chave — para o Alex conferir em Deployments > Logs no Railway.
+async function callGeminiOnce({ message, lang, history, userName, heavy, gender }, model) {
+  const contents = [];
+  for (const h of (Array.isArray(history) ? history : []).slice(-CHAT_MAX_HISTORY)) {
+    if (!h || typeof h.text !== "string") continue;
+    contents.push({ role: h.role === "bara" ? "model" : "user", parts: [{ text: h.text.slice(0, CHAT_MAX_MSG) }] });
+  }
+  contents.push({ role: "user", parts: [{ text: message }] });
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  let res;
+  try {
+    res = await fetch(geminiUrl(model), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+      body: JSON.stringify({
+        system_instruction: { parts: [{ text: baraSystemPrompt(lang, userName, heavy, gender) }] },
+        contents,
+        generationConfig: { temperature: 0.7, maxOutputTokens: 300, responseMimeType: "application/json" },
+      }),
+      signal: ctrl.signal,
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    if (e && e.name === "AbortError") {
+      console.error("[Gemini] modelo=" + model + " timeout após 20s");
+      return { error: "timeout" };
+    }
+    console.error("[Gemini] modelo=" + model + " erro de rede: " + redactKey(e && e.message ? e.message : String(e)).slice(0, 200));
+    return { error: "upstream" };
+  }
+  clearTimeout(timer);
+  if (!res.ok) {
+    let errBody = "";
+    try { errBody = await res.text(); } catch (e) { errBody = ""; }
+    console.error("[Gemini] modelo=" + model + " status=" + res.status + " erro=" + redactKey(errBody).slice(0, 200));
+    const low = errBody.toLowerCase();
+    if (res.status === 429 || low.includes("quota") || low.includes("exceed") || low.includes("resource_exhausted")) return { error: "busy" };
+    if (res.status === 404 || low.includes("not found") || low.includes("not_found")) return { error: "notfound" };
+    if (low.includes("api key not valid") || low.includes("api_key_invalid") || low.includes("api key not valid.")) return { error: "badkey" };
+    if (res.status === 400 || res.status === 403) return { error: "badkey" };
+    return { error: "upstream" };
+  }
+  let data;
+  try { data = await res.json(); } catch (e) { return { error: "upstream" }; }
+  const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+    data.candidates[0].content.parts && data.candidates[0].content.parts.map((p) => p.text || "").join("");
+  const parsed = parseGeminiText(text);
+  if (!parsed) {
+    // A IA respondeu, mas fora do JSON esperado: usa o texto cru como
+    // resposta em português, sem quebrar o app.
+    const raw = String(text || "").replace(/```/g, "").trim().slice(0, 600);
+    if (!raw) return { error: "upstream" };
+    return { reply_pt: raw, reply_lang: raw, correction: null };
+  }
+  return parsed;
+}
+async function callGemini(args) {
+  const first = await callGeminiOnce(args, GEMINI_MODEL);
+  if (!first.error) return first;
+  // Chave inválida vale para qualquer modelo, e limite/timeout não se
+  // resolve trocando de modelo na hora: só tenta o reserva quando o
+  // principal devolveu modelo não encontrado ou erro do Google.
+  if (first.error !== "notfound" && first.error !== "upstream") return first;
+  if (GEMINI_FALLBACK_MODEL === GEMINI_MODEL) return first;
+  console.error("[Gemini] tentando modelo de reserva " + GEMINI_FALLBACK_MODEL);
+  return callGeminiOnce(args, GEMINI_FALLBACK_MODEL);
+}
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const DEFAULT_PROGRESS = {
+  xp: 0, coins: 0, level: null, language: "en", minutes: 0,
+  swear: true, baraPT: true,
+  // Perguntas da Bara já respondidas (sempre novas na rodada) e
+  // frases-armadilha já praticadas, por idioma.
+  askAnswered: { en: [], es: [], fr: [], it: [] },
+  trapAnswered: { en: [], es: [], fr: [], it: [] },
+  // Gênero do usuário ("male" menino / "female" menina / null ainda
+  // não informado): a Bara fala com a pessoa no gênero certo.
+  gender: null,
+  askDone: 0, trapDone: 0, talkDone: 0,
+  bestCombo: 0,
+};
+
+// ---------- Banco (JSON) ----------
+let db = { users: {}, sessions: {}, progress: {} };
+let writeChain = Promise.resolve();
+
+function loadDb() {
+  try {
+    fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (fs.existsSync(DATA_FILE)) {
+      db = JSON.parse(fs.readFileSync(DATA_FILE, "utf8"));
+      db.users = db.users || {};
+      db.sessions = db.sessions || {};
+      db.progress = db.progress || {};
+    }
+  } catch (e) {
+    console.error("Não consegui ler o banco, começando vazio:", e.message);
+    db = { users: {}, sessions: {}, progress: {} };
+  }
+}
+
+function saveDb() {
+  // Escritas sequenciais e atómicas: nunca dois writes ao mesmo tempo.
+  writeChain = writeChain.then(() => {
+    const tmp = DATA_FILE + ".tmp-" + process.pid;
+    fs.writeFileSync(tmp, JSON.stringify(db, null, 2), "utf8");
+    fs.renameSync(tmp, DATA_FILE);
+  }).catch((e) => console.error("Falha ao salvar o banco:", e.message));
+  return writeChain;
+}
+
+// ---------- Senhas e tokens ----------
+function hashPassword(password, salt) {
+  return crypto.scryptSync(password, salt, 64).toString("hex");
+}
+function newSalt() { return crypto.randomBytes(16).toString("hex"); }
+function newToken() { return crypto.randomBytes(32).toString("hex"); }
+function passwordValid(pw) {
+  return typeof pw === "string" && pw.length >= 8 &&
+    /[A-ZÀ-Þ]/.test(pw) && /[a-zà-ÿ]/.test(pw) && /[0-9]/.test(pw);
+}
+function firstName(full) {
+  return String(full || "").trim().split(/\s+/)[0] || "Alex";
+}
+function publicUser(user) {
+  return { name: user.name, email: user.email,
+    gender: (user.gender === "female" || user.gender === "male") ? user.gender : null,
+    createdAt: user.createdAt };
+}
+function validGender(g) { return (g === "female" || g === "male") ? g : null; }
+function clampStars(s) {
+  // Sem estrelas na Bara v1: guarda só por compatibilidade, sempre zerado.
+  return { ask: 0, trap: 0, talk: 0 };
+}
+function clampAnswered(a) {
+  const out = { en: [], es: [], fr: [], it: [] };
+  if (a && typeof a === "object") {
+    for (const l of ["en", "es", "fr", "it"]) {
+      if (Array.isArray(a[l])) out[l] = a[l].filter((x) => typeof x === "string").slice(0, 500);
+    }
+  }
+  return out;
+}
+function cleanProgress(p) {
+  const src = { ...(p || {}) };
+  // O frontend do APK usa `lang`; o da web usa `language`. Aceita os dois.
+  if (src.language === undefined && src.lang) src.language = src.lang;
+  const out = { ...DEFAULT_PROGRESS, ...src };
+  out.xp = Math.max(0, Math.floor(Number(out.xp) || 0));
+  out.coins = Math.max(0, Math.floor(Number(out.coins) || 0));
+  out.minutes = Math.max(0, Math.floor(Number(out.minutes) || 0));
+  out.language = ["en", "es", "fr", "it"].includes(out.language) ? out.language : "en";
+  out.lang = out.language;
+  out.gender = validGender(out.gender);
+  out.swear = out.swear !== false;
+  out.baraPT = out.baraPT !== false;
+  out.level = out.level || null;
+  out.askAnswered = clampAnswered(out.askAnswered);
+  out.trapAnswered = clampAnswered(out.trapAnswered);
+  out.askDone = Math.max(0, Math.floor(Number(out.askDone) || 0));
+  out.trapDone = Math.max(0, Math.floor(Number(out.trapDone) || 0));
+  out.bestCombo = Math.max(0, Math.floor(Number(out.bestCombo) || 0));
+  out.talkDone = Math.max(0, Math.floor(Number(out.talkDone) || 0));
+  return out;
+}
+function authEmail(req) {
+  const h = req.headers.authorization || "";
+  const m = /^Bearer\s+(\S+)$/.exec(h);
+  if (!m) return null;
+  const s = db.sessions[m[1]];
+  if (!s) return null;
+  if (Date.now() - s.createdAt > TOKEN_TTL_MS) { delete db.sessions[m[1]]; return null; }
+  return s.email;
+}
+
+// ---------- HTTP ----------
+function send(res, status, obj) {
+  const body = JSON.stringify(obj);
+  res.writeHead(status, {
+    "Content-Type": "application/json; charset=utf-8",
+    "Content-Length": Buffer.byteLength(body),
+  });
+  res.end(body);
+}
+function readBody(req) {
+  return new Promise((resolve, reject) => {
+    let data = "";
+    req.on("data", (c) => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on("end", () => {
+      if (!data) return resolve({});
+      try { resolve(JSON.parse(data)); } catch (e) { reject(new Error("JSON inválido")); }
+    });
+    req.on("error", reject);
+  });
+}
+
+const MIME = { ".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8", ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8", ".png": "image/png", ".jpg": "image/jpeg", ".svg": "image/svg+xml", ".ico": "image/x-icon" };
+
+function serveStatic(req, res) {
+  let urlPath = decodeURIComponent(req.url.split("?")[0]);
+  if (urlPath === "/") urlPath = "/index.html";
+  const file = path.normalize(path.join(PUBLIC_DIR, urlPath));
+  if (!file.startsWith(PUBLIC_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
+    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    return res.end("Não encontrado");
+  }
+  res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
+  fs.createReadStream(file).pipe(res);
+}
+
+async function handleApi(req, res) {
+  const url = req.url.split("?")[0];
+  try {
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true });
+
+    if (req.method === "GET" && url === "/api/ranking") {
+      const ranking = Object.values(db.progress)
+        .map((p) => {
+          return { name: firstName((db.users[p.email] || {}).name || p.email), xp: p.xp || 0, coins: p.coins || 0, askDone: p.askDone || 0, talkDone: p.talkDone || 0, level: p.level || null };
+        })
+        .sort((a, b) => b.xp - a.xp).slice(0, 10);
+      return send(res, 200, { ranking });
+    }
+
+    if (req.method === "POST" && url === "/api/register") {
+      const { name, email, password, gender } = await readBody(req);
+      const em = String(email || "").trim().toLowerCase();
+      if (!name || String(name).trim().length < 2) return send(res, 400, { error: "Digite seu nome (pelo menos 2 letras)." });
+      if (!EMAIL_RE.test(em)) return send(res, 400, { error: "Digite um e-mail válido." });
+      if (!passwordValid(password)) return send(res, 400, { error: "A senha precisa de pelo menos 8 caracteres, com maiúscula, minúscula e número." });
+      if (db.users[em]) return send(res, 409, { error: "Este e-mail já tem uma conta. Tente entrar." });
+      const salt = newSalt();
+      const user = { name: String(name).trim(), email: em, salt, hash: hashPassword(password, salt), gender: validGender(gender), createdAt: new Date().toISOString() };
+      db.users[em] = user;
+      db.progress[em] = { ...DEFAULT_PROGRESS, gender: user.gender, email: em, updatedAt: new Date().toISOString() };
+      const token = newToken();
+      db.sessions[token] = { email: em, createdAt: Date.now() };
+      await saveDb();
+      return send(res, 201, { token, user: publicUser(user), progress: cleanProgress(db.progress[em]) });
+    }
+
+    if (req.method === "POST" && url === "/api/login") {
+      const { email, password } = await readBody(req);
+      const em = String(email || "").trim().toLowerCase();
+      const user = db.users[em];
+      // Resposta genérica para não revelar se o e-mail existe.
+      if (!user || typeof password !== "string" ||
+          crypto.timingSafeEqual(Buffer.from(hashPassword(password, user.salt), "hex"), Buffer.from(user.hash, "hex")) === false) {
+        return send(res, 401, { error: "E-mail ou senha incorretos. Confira e tente de novo." });
+      }
+      const token = newToken();
+      db.sessions[token] = { email: em, createdAt: Date.now() };
+      await saveDb();
+      return send(res, 200, { token, user: publicUser(user), progress: cleanProgress(db.progress[em]) });
+    }
+
+    // ---------- IA da Bara (não exige login; a conversa é do app) ----------
+    if (req.method === "POST" && url === "/api/chat") {
+      if (!GEMINI_API_KEY) {
+        return send(res, 503, { aiConfigured: false, error: "A IA da Bara ainda não foi configurada. Peça ao Alex para colocar a chave do Gemini no Railway (Variables > GEMINI_API_KEY) — enquanto isso, a Bara continua no modo guiado." });
+      }
+      const ip = (req.socket && req.socket.remoteAddress) || "unknown";
+      if (!chatRateOk(ip)) {
+        return send(res, 429, { error: "A Bara está recebendo muitas mensagens de uma vez — espera um pouquinho e fala de novo." });
+      }
+      const body = await readBody(req);
+      const message = String(body.message || "").trim().slice(0, CHAT_MAX_MSG);
+      if (!message) return send(res, 400, { error: "Escreva ou fale alguma coisa para a Bara responder." });
+      const lang = ["en", "es", "fr", "it"].includes(body.lang) ? body.lang : "en";
+      const userName = firstName(String(body.userName || "Alex").slice(0, 40));
+      const gender = validGender(body.gender);
+      const result = await callGemini({
+        message, lang,
+        history: body.history || [],
+        userName,
+        heavy: body.heavy === true,
+        gender,
+      });
+      if (result.error === "timeout") return send(res, 502, { error: "A IA da Bara demorou demais para responder — tenta de novo." });
+      if (result.error === "badkey") return send(res, 502, { error: "A chave da IA não foi aceita pelo Google — precisa conferir a chave no Railway (Variables > GEMINI_API_KEY)." });
+      if (result.error === "notfound") return send(res, 502, { error: "O modelo de IA não foi encontrado pelo Google — os dois modelos tentados falharam. Tenta de novo, e se continuar, avisa para conferir o modelo no servidor." });
+      if (result.error === "busy") return send(res, 502, { error: "A IA da Bara atingiu o limite de uso gratuito agora — espera um pouquinho e tenta de novo." });
+      if (result.error) return send(res, 502, { error: "O Google devolveu um erro agora — tenta de novo daqui a pouco. Se continuar, confere o log do servidor no Railway (Deployments > Logs)." });
+      return send(res, 200, { aiConfigured: true, reply_pt: result.reply_pt, reply_lang: result.reply_lang, correction: result.correction });
+    }
+
+    // Rotas com token:
+    const email = authEmail(req);
+    if (!email) return send(res, 401, { error: "Faça login para continuar." });
+
+    if (req.method === "POST" && url === "/api/logout") {
+      const token = (req.headers.authorization || "").replace(/^Bearer\s+/, "");
+      delete db.sessions[token];
+      await saveDb();
+      return send(res, 200, { ok: true });
+    }
+    if (req.method === "GET" && url === "/api/me") {
+      return send(res, 200, { user: publicUser(db.users[email]), progress: cleanProgress(db.progress[email]) });
+    }
+    if (req.method === "POST" && url === "/api/progress") {
+      const body = await readBody(req);
+      const merged = cleanProgress({ ...(db.progress[email] || {}), ...(body.progress || body) });
+      merged.email = email;
+      merged.updatedAt = new Date().toISOString();
+      db.progress[email] = merged;
+      await saveDb();
+      return send(res, 200, { progress: merged });
+    }
+    return send(res, 404, { error: "Rota não encontrada." });
+  } catch (e) {
+    console.error(e);
+    return send(res, 400, { error: e.message || "Requisição inválida." });
+  }
+}
+
+loadDb();
+const server = http.createServer((req, res) => {
+  if (req.url.startsWith("/api/") || req.url === "/health") return handleApi(req, res);
+  if (req.method === "GET") return serveStatic(req, res);
+  res.writeHead(405, { "Content-Type": "application/json" });
+  res.end(JSON.stringify({ error: "Método não permitido." }));
+});
+server.listen(PORT, HOST, () => {
+  console.log(`Bara rodando em http://${HOST}:${PORT} (banco em ${DATA_FILE})`);
+});
