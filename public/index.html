@@ -17,6 +17,9 @@
   button.danger{background:var(--danger);color:#fff}
   button:disabled{opacity:.5;cursor:default}
   input,select{font:inherit;width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:var(--bg2);color:var(--text);margin:6px 0}
+  .pass-wrap{position:relative}
+  .pass-wrap input{padding-right:52px}
+  .eye-btn{position:absolute;right:8px;top:50%;transform:translateY(-50%);background:none;border:0;font-size:22px;padding:10px;line-height:1;cursor:pointer}
   label{font-size:13px;color:var(--muted)}
   .card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;margin:12px 0}
   .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
@@ -93,7 +96,10 @@
     <label>E-mail</label>
     <input id="authEmail" type="email" placeholder="voce@email.com" autocomplete="email">
     <label>Senha</label>
-    <input id="authPass" type="password" placeholder="Mín. 8 caracteres, com maiúscula, minúscula e número" autocomplete="current-password">
+    <div class="pass-wrap">
+      <input id="authPass" type="password" placeholder="Mín. 8 caracteres, com maiúscula, minúscula e número" autocomplete="current-password">
+      <button type="button" class="eye-btn" id="eyePass" aria-label="Mostrar senha" title="Mostrar senha">👁️</button>
+    </div>
     <p class="muted" id="authErr"></p>
     <button id="authGo" style="width:100%">Entrar</button>
     <p class="center"><a href="#" id="authSwitch" style="color:var(--accent)">Ainda não tenho conta — criar uma</a></p>
@@ -491,6 +497,7 @@ function renderHome(){
 // ---------- Auth ----------
 let isRegister=false;
 $("authSwitch").onclick=(e)=>{ e.preventDefault(); isRegister=!isRegister; $("authTitle").textContent=isRegister?"Criar conta":"Entrar"; $("regFields").classList.toggle("hidden",!isRegister); $("authGo").textContent=isRegister?"Criar conta e entrar":"Entrar"; $("authSwitch").textContent=isRegister?"Já tenho conta — entrar":"Ainda não tenho conta — criar uma"; $("authErr").textContent=""; };
+$("eyePass").onclick=()=>{ const p=$("authPass"), show=p.type==="password"; p.type=show?"text":"password"; $("eyePass").textContent=show?"🙈":"👁️"; $("eyePass").setAttribute("aria-label", show?"Esconder senha":"Mostrar senha"); $("eyePass").title=show?"Esconder senha":"Mostrar senha"; };
 $("authGo").onclick=async()=>{
   const email=$("authEmail").value.trim(), pass=$("authPass").value;
   $("authErr").textContent="";
