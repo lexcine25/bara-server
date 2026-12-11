@@ -43,17 +43,16 @@ const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias
 // GEMINI_API_KEY (no Railway: Variables). Sem ela, /api/chat devolve
 // 503 e o app continua no modo guiado.
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-// Cadeia de modelos tentados em ordem: os modelos antigos (gemini-2.0-flash
-// e gemini-1.5-flash) passaram a devolver 404 no endpoint v1beta do Google,
-// por isso os atuais (2.5) vêm primeiro e os antigos ficam só como último
-// recurso. GEMINI_MODEL (variável de ambiente) entra no início da cadeia,
-// se definida — sem ela, o primeiro é o gemini-2.5-flash.
+// Cadeia de modelos tentados em ordem. Os modelos antigos (2.0/1.5-flash
+// e 2.5-flash / 2.5-flash-lite) deixaram de existir no endpoint v1beta do
+// Google — o erro deles no Railway diz para usar gemini-3.5-flash-lite e
+// gemini-3.8-flash. GEMINI_MODEL (variável de ambiente) entra no início
+// da cadeia, se definida — sem ela, o primeiro é o gemini-3.5-flash-lite.
 const GEMINI_MODELS = [...new Set([
-  process.env.GEMINI_MODEL || "gemini-2.5-flash",
-  "gemini-2.5-flash",
-  "gemini-2.5-flash-lite",
-  "gemini-2.0-flash",
-  "gemini-1.5-flash",
+  process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-3.5-flash",
 ])];
 // Base do endpoint do Google. GEMINI_BASE_URL só existe para testes locais
 // (apontar para um servidor falso) — em produção usa o endpoint real.
