@@ -286,10 +286,24 @@ function authEmail(req) {
   return s.email;
 }
 
+// ---------- CORS ----------
+// O aplicativo carrega a página de um arquivo local (file://) e chama a
+// API do Railway de outra origem. Sem estes cabeçalhos o navegador do
+// aplicativo bloqueia a resposta (o preflight OPTIONS falha e o POST
+// nunca entrega o JSON), e a Bara cai sempre no modo guiado. Por isso
+// TODAS as respostas — sucesso e erro (503/502/429/401/404) — levam
+// Access-Control-Allow-Origin: *.
+const CORS_HEADERS = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+};
+
 // ---------- HTTP ----------
 function send(res, status, obj) {
   const body = JSON.stringify(obj);
   res.writeHead(status, {
+    ...CORS_HEADERS,
     "Content-Type": "application/json; charset=utf-8",
     "Content-Length": Buffer.byteLength(body),
   });
@@ -314,10 +328,10 @@ function serveStatic(req, res) {
   if (urlPath === "/") urlPath = "/index.html";
   const file = path.normalize(path.join(PUBLIC_DIR, urlPath));
   if (!file.startsWith(PUBLIC_DIR) || !fs.existsSync(file) || fs.statSync(file).isDirectory()) {
-    res.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
+    res.writeHead(404, { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8" });
     return res.end("Não encontrado");
   }
-  res.writeHead(200, { "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
+  res.writeHead(200, { ...CORS_HEADERS, "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
   fs.createReadStream(file).pipe(res);
 }
 
@@ -428,9 +442,16 @@ async function handleApi(req, res) {
 
 loadDb();
 const server = http.createServer((req, res) => {
+  // Preflight CORS: o navegador do aplicativo manda OPTIONS antes do
+  // POST com Content-Type: application/json. Responde 204 com os
+  // cabeçalhos CORS e sem corpo — antes de qualquer rota ou login.
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, { ...CORS_HEADERS, "Content-Length": "0" });
+    return res.end();
+  }
   if (req.url.startsWith("/api/") || req.url === "/health") return handleApi(req, res);
   if (req.method === "GET") return serveStatic(req, res);
-  res.writeHead(405, { "Content-Type": "application/json" });
+  res.writeHead(405, { ...CORS_HEADERS, "Content-Type": "application/json" });
   res.end(JSON.stringify({ error: "Método não permitido." }));
 });
 server.listen(PORT, HOST, () => {
