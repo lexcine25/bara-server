@@ -43,14 +43,32 @@ const TOKEN_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 dias
 // GEMINI_API_KEY (no Railway: Variables). Sem ela, /api/chat devolve
 // 503 e o app continua no modo guiado.
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
-const GEMINI_MODEL = process.env.GEMINI_MODEL || "gemini-2.0-flash";
-// Modelo de reserva: se o principal falhar com status não-OK (modelo
-// indisponível ou erro do Google), tenta uma vez com ele antes de desistir.
-const GEMINI_FALLBACK_MODEL = "gemini-1.5-flash";
+// Cadeia de modelos tentados em ordem: os modelos antigos (gemini-2.0-flash
+// e gemini-1.5-flash) passaram a devolver 404 no endpoint v1beta do Google,
+// por isso os atuais (2.5) vêm primeiro e os antigos ficam só como último
+// recurso. GEMINI_MODEL (variável de ambiente) entra no início da cadeia,
+// se definida — sem ela, o primeiro é o gemini-2.5-flash.
+const GEMINI_MODELS = [...new Set([
+  process.env.GEMINI_MODEL || "gemini-2.5-flash",
+  "gemini-2.5-flash",
+  "gemini-2.5-flash-lite",
+  "gemini-2.0-flash",
+  "gemini-1.5-flash",
+])];
+// Base do endpoint do Google. GEMINI_BASE_URL só existe para testes locais
+// (apontar para um servidor falso) — em produção usa o endpoint real.
+const GEMINI_BASE_URL = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta";
 function geminiUrl(model) {
-  return "https://generativelanguage.googleapis.com/v1beta/models/" +
+  return GEMINI_BASE_URL + "/models/" +
     encodeURIComponent(model) + ":generateContent";
 }
+// O aplicativo espera no máximo 12s pela resposta do /api/chat: cada
+// tentativa tem até 5s e a cadeia inteira tem orçamento de 10s, para a
+// resposta chegar antes do limite do app. Um 404 do Google volta rápido
+// (menos de 1s), então a cadeia inteira costuma caber; só quando o Google
+// trava é que o orçamento corta as tentativas restantes (cabem 2).
+const GEMINI_ATTEMPT_TIMEOUT_MS = 5000;
+const GEMINI_TOTAL_BUDGET_MS = 10000;
 // Apaga qualquer coisa parecida com chave de API antes de registrar em log.
 function redactKey(text) {
   return String(text || "").replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave oculta]");
@@ -110,15 +128,16 @@ function parseGeminiText(text) {
 // O status HTTP e os primeiros 200 caracteres do corpo de erro vão para o
 // log do servidor (console.error) — nunca para a resposta ao cliente e
 // nunca com a chave — para o Alex conferir em Deployments > Logs no Railway.
-async function callGeminiOnce({ message, lang, history, userName, heavy, gender }, model) {
+async function callGeminiOnce({ message, lang, history, userName, heavy, gender }, model, timeoutMs) {
   const contents = [];
   for (const h of (Array.isArray(history) ? history : []).slice(-CHAT_MAX_HISTORY)) {
     if (!h || typeof h.text !== "string") continue;
     contents.push({ role: h.role === "bara" ? "model" : "user", parts: [{ text: h.text.slice(0, CHAT_MAX_MSG) }] });
   }
   contents.push({ role: "user", parts: [{ text: message }] });
+  const waitMs = timeoutMs || GEMINI_ATTEMPT_TIMEOUT_MS;
   const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 20000);
+  const timer = setTimeout(() => ctrl.abort(), waitMs);
   let res;
   try {
     res = await fetch(geminiUrl(model), {
@@ -134,7 +153,7 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender 
   } catch (e) {
     clearTimeout(timer);
     if (e && e.name === "AbortError") {
-      console.error("[Gemini] modelo=" + model + " timeout após 20s");
+      console.error("[Gemini] modelo=" + model + " timeout após " + (waitMs / 1000) + "s");
       return { error: "timeout" };
     }
     console.error("[Gemini] modelo=" + model + " erro de rede: " + redactKey(e && e.message ? e.message : String(e)).slice(0, 200));
@@ -166,16 +185,24 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender 
   }
   return parsed;
 }
+// Tenta os modelos da cadeia em ordem, enquanto o erro for modelo não
+// encontrado, erro do Google ou tempo esgotado (modelo travado também vale
+// tentar o próximo, dentro do orçamento). Chave inválida vale para qualquer
+// modelo, e limite de uso não se resolve trocando de modelo na hora —
+// nesses casos devolve o erro direto, sem gastar a cadeia.
 async function callGemini(args) {
-  const first = await callGeminiOnce(args, GEMINI_MODEL);
-  if (!first.error) return first;
-  // Chave inválida vale para qualquer modelo, e limite/timeout não se
-  // resolve trocando de modelo na hora: só tenta o reserva quando o
-  // principal devolveu modelo não encontrado ou erro do Google.
-  if (first.error !== "notfound" && first.error !== "upstream") return first;
-  if (GEMINI_FALLBACK_MODEL === GEMINI_MODEL) return first;
-  console.error("[Gemini] tentando modelo de reserva " + GEMINI_FALLBACK_MODEL);
-  return callGeminiOnce(args, GEMINI_FALLBACK_MODEL);
+  const deadline = Date.now() + GEMINI_TOTAL_BUDGET_MS;
+  let lastError = null;
+  for (const model of GEMINI_MODELS) {
+    const remaining = deadline - Date.now();
+    if (remaining <= 0) break;
+    const result = await callGeminiOnce(args, model, Math.min(GEMINI_ATTEMPT_TIMEOUT_MS, remaining));
+    if (!result.error) return result;
+    if (result.error !== "notfound" && result.error !== "upstream" && result.error !== "timeout") return result;
+    lastError = result;
+    console.error("[Gemini] modelo " + model + " falhou (" + result.error + "); tentando o próximo da cadeia");
+  }
+  return lastError || { error: "upstream" };
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -405,7 +432,7 @@ async function handleApi(req, res) {
       });
       if (result.error === "timeout") return send(res, 502, { error: "A IA da Bara demorou demais para responder — tenta de novo." });
       if (result.error === "badkey") return send(res, 502, { error: "A chave da IA não foi aceita pelo Google — precisa conferir a chave no Railway (Variables > GEMINI_API_KEY)." });
-      if (result.error === "notfound") return send(res, 502, { error: "O modelo de IA não foi encontrado pelo Google — os dois modelos tentados falharam. Tenta de novo, e se continuar, avisa para conferir o modelo no servidor." });
+      if (result.error === "notfound") return send(res, 502, { error: "Os modelos de IA tentados não foram encontrados pelo Google. Tenta de novo, e se continuar, avisa para conferir os modelos no servidor." });
       if (result.error === "busy") return send(res, 502, { error: "A IA da Bara atingiu o limite de uso gratuito agora — espera um pouquinho e tenta de novo." });
       if (result.error) return send(res, 502, { error: "O Google devolveu um erro agora — tenta de novo daqui a pouco. Se continuar, confere o log do servidor no Railway (Deployments > Logs)." });
       return send(res, 200, { aiConfigured: true, reply_pt: result.reply_pt, reply_lang: result.reply_lang, correction: result.correction });
