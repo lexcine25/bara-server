@@ -425,7 +425,7 @@ body.tv .nivel-btn{font-size:19px;padding:16px 6px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.0 build niveis-1</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.2 build equipe-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -1125,8 +1125,8 @@ function bankFor(mode){
 }
 
 
-/* ---- Conta no servidor + liberação do Alex (v2.7) ----
-   Cadastro novo nasce aguardando o Alex liberar no painel /admin.
+/* ---- Conta no servidor + liberação da equipe (v2.7) ----
+   Cadastro novo nasce aguardando a equipe liberar no painel /admin.
    Conta local antiga migra para o servidor no primeiro login. */
 var baraToken=null;
 try{ baraToken=localStorage.getItem('bara_token'); }catch(e){}
@@ -3931,7 +3931,7 @@ $('authGo').onclick=function(){
   }
   function waiting(j){
     done(); baraSetToken(null);
-    msg.textContent=(j && j.message) || 'Conta criada! Agora é só aguardar o Alex liberar seu acesso. Depois é só entrar com seu e-mail e senha.';
+    msg.textContent=(j && j.message) || 'Conta criada! Agora é só aguardar a equipe liberar seu acesso. Depois é só entrar com seu e-mail e senha.';
   }
   if(regMode){
     var name=$('regName').value.trim();
