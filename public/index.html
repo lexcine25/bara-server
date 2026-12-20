@@ -425,7 +425,7 @@ body.tv .nivel-btn{font-size:19px;padding:16px 6px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.3 build lembrete-5min-1</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.3 build espera-completa-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -1398,16 +1398,16 @@ window.__onTtsError = function(reason, id){ if(id && window.__baraTtsDone) windo
    microfone verde, e cada toque no microfone podia travar de novo. */
 var LISTEN_TIMEOUT_MS = 45000; /* v1.3: vigia de 45 s sem nenhuma fala (era 20 s) — não desiste depois de 5 s de silêncio */
 var RESULT_GRACE_MS = 6000; /* v2.1 corrigida: depois do fim da fala, espera o resultado por 6 s (era 8 s) — só como rede de segurança quando NÃO há parcial; com parcial, quem julga é o settle de 0,8 s / silêncio de 1,2 s / teto de 3,5 s, nunca esta graça */
-var PARTIAL_SETTLE_MS = 450; /* v2.1 corrigida: depois do fim da fala, se o resultado final não chegar em 0,8 s e existir uma parcial, julga a parcial na hora (era 2,5 s na v1.4 — ele já parou de falar, esperar 2,5 s era o atraso que o Alex via na tela) */
-var PARTIAL_QUIET_MS = 700; /* v2.1 corrigida: nos modos de RESPOSTA (Perguntas, conversa guiada, Frases-armadilha, treino de matemática) a parcial é julgada 1,2 s depois de parar de mudar — era 2 s na v2.1 e 6 s na v1.9, e mesmo assim o Alex relatou atraso no aparelho dele. Se a parcial já contém a resposta esperada, nem isso espera: confirma na hora (maybeFastConfirm). */
-var PARTIAL_QUIET_SOLVE_MS = 2000; /* v2.1 corrigida: no resolver de matemática (ditar o problema, sem resposta esperada) mantém 2 s para não cortar a pausa de quem está pensando no problema */
-var PARTIAL_QUIET_FREE_MS = 1800; /* v2.1: na conversa livre a frase pode ser longa, então o prazo é maior (4 s) para não cortar no meio — mas sem os 6 s de antes, que pareciam travamento. */
-var PARTIAL_CAP_MS = 3500; /* v2.1 corrigida — TETO ABSOLUTO nos modos de resposta: no máximo 3,5 s desde a PRIMEIRA parcial não vazia, julga a parcial mais recente, mesmo que o reconhecedor continue mandando parciais (ruído, respiração, eco) e reiniciando o temporizador de silêncio a cada uma — era o caminho que nunca confirmava no aparelho do Alex */
+var PARTIAL_SETTLE_MS = 1600; /* espera-completa: fim da fala + 1,6 s p/ resultado final */ /* v2.1 corrigida: depois do fim da fala, se o resultado final não chegar em 0,8 s e existir uma parcial, julga a parcial na hora (era 2,5 s na v1.4 — ele já parou de falar, esperar 2,5 s era o atraso que o Alex via na tela) */
+var PARTIAL_QUIET_MS = 2400; /* espera-completa: 2,4 s de silencio antes de julgar resposta */ /* v2.1 corrigida: nos modos de RESPOSTA (Perguntas, conversa guiada, Frases-armadilha, treino de matemática) a parcial é julgada 1,2 s depois de parar de mudar — era 2 s na v2.1 e 6 s na v1.9, e mesmo assim o Alex relatou atraso no aparelho dele. Se a parcial já contém a resposta esperada, nem isso espera: confirma na hora (maybeFastConfirm). */
+var PARTIAL_QUIET_SOLVE_MS = 2800; /* espera-completa */ /* v2.1 corrigida: no resolver de matemática (ditar o problema, sem resposta esperada) mantém 2 s para não cortar a pausa de quem está pensando no problema */
+var PARTIAL_QUIET_FREE_MS = 3000; /* espera-completa: conversa livre 3 s de silencio */ /* v2.1: na conversa livre a frase pode ser longa, então o prazo é maior (4 s) para não cortar no meio — mas sem os 6 s de antes, que pareciam travamento. */
+var PARTIAL_CAP_MS = 12000; /* espera-completa: teto so seguranca 12 s, nao corta fala longa */ /* v2.1 corrigida — TETO ABSOLUTO nos modos de resposta: no máximo 3,5 s desde a PRIMEIRA parcial não vazia, julga a parcial mais recente, mesmo que o reconhecedor continue mandando parciais (ruído, respiração, eco) e reiniciando o temporizador de silêncio a cada uma — era o caminho que nunca confirmava no aparelho do Alex */
 var ECHO_GUARD_MS = 2200; /* v2.1 (eco): nos primeiros 2,2 s depois de abrir o microfone, palavra solta da pergunta ou a frase da armadilha repetida sao eco da voz dela; depois disso contam como fala dele de verdade */
 var ECHO_WINDOW_MS = ECHO_GUARD_MS;
 var ECHO_REMIND_MS = 14000; /* so eco/silencio por 14 s: lembrete gentil na tela, sem punir e sem falar (falar geraria eco novo) */
 function isAnswerMode(){ return S.mode!=='free' && !!(S.expected && S.expected.length); }
-function partialQuietMs(){ if(S.mode==='free') return PARTIAL_QUIET_FREE_MS; return isAnswerMode() ? PARTIAL_QUIET_MS : PARTIAL_QUIET_SOLVE_MS; }
+function partialQuietMs(){ var w=((S.turn&&S.turn.lastPartial)||'').trim().split(/\s+/).filter(Boolean).length; if(w<=2) return 1300; /* palavra pequena: pode parar/responder logo */ if(S.mode==='free') return PARTIAL_QUIET_FREE_MS; return isAnswerMode() ? PARTIAL_QUIET_MS : PARTIAL_QUIET_SOLVE_MS; }
 var MAX_RESTARTS = 3; /* reaberturas do microfone por pergunta */
 var MAX_SILENT_REOPENS = 1; /* v1.3: o reconhecedor fechou sem resultado -> reabre sozinho UMA VEZ */
 function clearTurnTimers(t){
@@ -1540,6 +1540,7 @@ function fastMatchesExpected(heard){
    é EXATA (sem tolerância), para "shit" nunca confirmar por "sheet"
    no meio da fala. Retorna true quando confirmou. */
 function maybeFastConfirm(t, txt){
+  return false; /* espera-completa: nunca confirmar no meio da fala; espera silencio e responde rapido depois */
   if(!t || t.delivered || S.turn!==t || !S.waiting || !S.mode) return false;
   if(S.mode==='free') return false;
   if(!S.expected || !S.expected.length) return false;
@@ -1658,7 +1659,7 @@ function ouvirGravandoWeb(t){
       var now=Date.now();
       if(level>0.035){ if(!spokeAt) spokeAt=now; lastLoud=now; t.spoke=true; $('stageLive').textContent='🗣️ Ouvindo você...'; }
       var silenceMs = spokeAt ? (now-lastLoud) : 0;
-      if((spokeAt && silenceMs>800 && now-startedAt>1200) || now-startedAt>20000 || (!spokeAt && now-startedAt>15000)){
+      if((spokeAt && silenceMs>((lastLoud-spokeAt)<1500?1400:2400) && now-startedAt>1200) || now-startedAt>20000 || (!spokeAt && now-startedAt>15000)){
         clearInterval(S.webRecTimer); S.webRecTimer=null;
         try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
       }
@@ -4246,7 +4247,7 @@ function ambientNativePartial(txt){
   if(Ambient.partialTimer) clearTimeout(Ambient.partialTimer);
   Ambient.partialTimer=setTimeout(function(){
     if(Ambient.active && Ambient.route==='native' && Ambient.partial) ambientDeliver(Ambient.partial);
-  }, 1100);
+  }, (Ambient.partial.trim().split(/\s+/).filter(Boolean).length<=2?1400:2800));
 }
 function ambientNativeResult(txt){
   txt=String(txt||'').trim() || Ambient.partial;
@@ -4259,7 +4260,7 @@ function ambientNativeEnd(){
     if(!Ambient.active || Ambient.route!=='native') return;
     if(Ambient.partial) ambientDeliver(Ambient.partial);
     else { ambientStopRecognition(false); ambientRestart(500); }
-  }, 700);
+  }, 1800);
 }
 function ambientNativeError(reason){
   if(Ambient.partial && (reason==='nomatch' || reason==='timeout' || reason==='cancelled' || reason==='client')){
@@ -4335,7 +4336,7 @@ function ambientStartRecording(seq){
         loudFrames++; lastLoud=now;
         if(loudFrames>=2 && !spokeAt){ spokeAt=now; ambientSetUI('hearing','Estou te ouvindo... pode falar!'); }
       }
-      if(spokeAt && now-lastLoud>750 && now-startedAt>900) finish(true);
+      if(spokeAt && now-lastLoud>((lastLoud-spokeAt)<1500?1400:2400) && now-startedAt>900) finish(true);
       else if(!spokeAt && now-startedAt>18000) finish(false);
       else if(now-startedAt>30000) finish(!!spokeAt);
     }, 100);
@@ -4515,7 +4516,7 @@ function ambientRequireLogin(){
 /* Hora certa falada: responde a hora de verdade do aparelho, em
    qualquer tela/conversa, sem depender da IA (que nao sabe a hora). */
 function isHoraPergunta(t){
-  return /\b(que horas sao|que hora e|que horas e|quantas horas sao|sao que horas|qual e a hora|qual a hora|me fala a hora|me diz a hora|me conta a hora|fala a hora|diz a hora|hora certa|que horario e|qual o horario|horas agora|what time is it|tell me the time|current time|que hora es|quelle heure|che ora|che ore sono)\b/.test(t||'');
+  return /\b(que horas sao|que hora e|que horas e|quantas horas sao|sao que horas|qual e a hora|qual a hora|me fala a hora|me diz a hora|me conta a hora|fala a hora|diz a hora|hora certa|que horario e|qual o horario|horas agora|what time is it|tell me the time|current time|que hora es|quelle heure|che ora|che ore sono|que dia e hoje|qual e o dia|qual o dia|dia da semana|qual e a data|qual a data|data de hoje|que data e hoje|what day is it|what is the date|todays date)\b/.test(t||'');
 }
 function horaCertaTexto(){
   var n=new Date(), h=n.getHours(), m=n.getMinutes();
@@ -4526,13 +4527,14 @@ function horaCertaTexto(){
       if(partes[i].type==='minute') m=parseInt(partes[i].value,10);
     }
   }catch(e){}
-  if(m===0 && h===0) return 'Agora é meia-noite em ponto.';
-  if(m===0 && h===12) return 'Agora é meio-dia em ponto.';
+  var dataTxt=''; try{ dataTxt=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(n); }catch(e){} var hojeTxt=dataTxt?('Hoje é '+dataTxt+'. '):'';
+  if(m===0 && h===0) return hojeTxt+'Agora é meia-noite em ponto.';
+  if(m===0 && h===12) return hojeTxt+'Agora é meio-dia em ponto.';
   var periodo = h<6 ? 'da madrugada' : h<12 ? 'da manhã' : h<18 ? 'da tarde' : 'da noite';
   var h12=h%12; if(h12===0) h12=12;
   var horaTxt=h12+(h12===1?' hora':' horas');
   var minTxt = m===0 ? ' em ponto' : (m===1 ? ' e um minuto' : ' e '+m+' minutos');
-  return (h12===1?'Agora é ':'Agora são ')+horaTxt+minTxt+' '+periodo+'.';
+  return hojeTxt+(h12===1?'Agora é ':'Agora são ')+horaTxt+minTxt+' '+periodo+'.';
 }
 
 function ambientHandle(text){
