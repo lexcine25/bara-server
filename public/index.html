@@ -232,9 +232,18 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
    quando o microfone grande do estudo/conversa esta visivel, a barra de
    escuta some da tela; a escuta continua e a barra volta nas outras telas. */
 .ambient-bar.single-mic-hidden{display:none!important}
+/* v2.8 — Entrada sem cobrir (igual Luna): na tela de login/cadastro a
+   barra larga cobria o fim do formulário. Aqui ela vira só um botão
+   redondo de microfone no canto inferior direito, sem texto, e a tela
+   ganha espaço embaixo para rolar até o fim sem nada por cima.
+   Um microfone só, escuta continua na entrada. */
+body.auth-screen .ambient-bar{left:auto;right:14px;width:auto;max-width:none;margin:0;padding:6px;border-radius:999px;bottom:calc(14px + env(safe-area-inset-bottom))}
+body.auth-screen .ambient-copy{display:none}
+body.auth-screen .ambient-btn{width:52px;height:52px;min-width:52px;font-size:24px}
+body.auth-screen #authScreen{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
 </style>
 </head>
-<body>
+<body class="auth-screen">
 
 <!-- ============ LOGIN / CADASTRO ============ -->
 <div class="screen on" id="authScreen">
@@ -388,7 +397,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.7 build painel-contas-1</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.8 build entrada-sem-cobrir-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -901,7 +910,7 @@ function baraApplyServerUser(j,pass){
 
 
 /* ---------- telas ---------- */
-function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); }); $(id).classList.add('on'); S.currentScreen=id; window.scrollTo(0,0); if(typeof ambientUpdateSingleMic==='function') ambientUpdateSingleMic(); if(typeof ambientSyncSoon==='function') ambientSyncSoon(350);
+function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); }); $(id).classList.add('on'); S.currentScreen=id; document.body.classList.toggle('auth-screen', id==='authScreen'); window.scrollTo(0,0); if(typeof ambientUpdateSingleMic==='function') ambientUpdateSingleMic(); if(typeof ambientSyncSoon==='function') ambientSyncSoon(350);
   /* v1.5 — TV/controle remoto: ao trocar de tela, o foco vai para o
      primeiro botão (ou para o campo de resposta no palco), para as
      setas do controle já funcionarem sem tocar na tela. No palco o
