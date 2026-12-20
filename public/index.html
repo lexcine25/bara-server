@@ -429,7 +429,7 @@ body.tv .nivel-btn{font-size:19px;padding:16px 6px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.5 • Olá • 🇺🇸 Inglês (EUA)</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.4 • Olá • 🇺🇸 Inglês (EUA)</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -1135,7 +1135,7 @@ function bankFor(mode){
 var baraToken=null;
 try{ baraToken=localStorage.getItem('bara_token'); }catch(e){}
 function baraBase(){ if(typeof BARA_API!=='undefined' && BARA_API && BARA_API!=='.') return BARA_API; return (location.protocol==='http:'||location.protocol==='https:') ? '' : 'https://bara-server-production-29e04c98.up.railway.app'; }
-function baraAuthHeaders(){ var h={'Content-Type':'application/json','X-App-Version':'3.5'}; if(baraToken) h['Authorization']='Bearer '+baraToken; return h; }
+function baraAuthHeaders(){ var h={'Content-Type':'application/json'}; if(baraToken) h['Authorization']='Bearer '+baraToken; return h; }
 function baraSetToken(t){ baraToken=t||null; try{ if(t) localStorage.setItem('bara_token',t); else localStorage.removeItem('bara_token'); }catch(e){} }
 function baraApi(path,body){
   return fetch(baraBase()+path,{method:body?'POST':'GET',headers:baraAuthHeaders(),body:body?JSON.stringify(body):undefined})
@@ -2529,7 +2529,7 @@ function checkTrap(heard, t){
    +5 XP. O microfone reabre sozinho depois da resposta, para a conversa
    continuar — é só falar de novo. Na TV / Fire Stick sem microfone, a
    conversa é digitada (o palco já cai para digitação sozinho). */
-var BARA_API = '.';
+var BARA_API = 'https://bara-server-production-29e04c98.up.railway.app';
 var FREE_AI_TIMEOUT_MS = 8000; /* v2.1 corrigida: 10 s por tentativa (era 15 s) — o servidor já limita a cadeia de modelos a ~10 s no total; esperar 15 s só alongava o "Pensando...". Com 1 retry depois de 1 s, a resposta guiada chega em no máximo ~21 s em vez de ~33 s */
 /* v1.9 corrigida — o motivo "network" mentia: dizia "Sem internet" mesmo
    com o telefone online (a falha era na chamada ao servidor, não na
