@@ -241,7 +241,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
   <div class="bara-wrap">
   <img class="bara-img" data-bara alt="Bara, a capivara">
   </div>
-  <h1 class="center">Oi, eu sou a Bara! 🦫</h1>
+  <h1 class="center">Olá, eu sou a Bara! 🦫</h1>
   <p class="sub center">Sua agente capivara de idiomas. Eu pergunto, você responde falando — e eu corrijo na hora.</p>
   <div class="card">
     <div class="row" style="justify-content:space-between">
@@ -280,7 +280,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
 <!-- ============ INÍCIO ============ -->
 <div class="screen" id="homeScreen">
   <div class="row" style="justify-content:space-between">
-    <h1 id="helloTitle">Oi!</h1>
+    <h1 id="helloTitle">Olá!</h1>
   </div>
   <div class="row" style="margin-top:10px">
     <span class="pill">⭐ <b id="xpPill">0</b> XP</span>
@@ -290,7 +290,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
   <div class="bara-wrap">
   <img class="bara-img" id="homeBara" data-bara alt="Bara, a capivara">
   </div>
-  <div class="bubble" id="homeBubble">Oi! Eu sou a Bara. Escolhe um idioma e um modo — eu pergunto e você responde falando. Bora treinar?<small>Toque em um modo abaixo para começar.</small></div>
+  <div class="bubble" id="homeBubble">Olá! Eu sou a Bara. Escolhe um idioma e um modo — eu pergunto e você responde falando. Bora treinar?<small>Toque em um modo abaixo para começar.</small></div>
   <div class="langs" id="langRow">
     <button type="button" class="lang on" data-lang="en">🇺🇸 Inglês</button>
     <button type="button" class="lang" data-lang="es">🇪🇸 Espanhol</button>
@@ -388,7 +388,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.5 build resposta-rapida-1</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.6 build ola-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -875,7 +875,7 @@ function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.c
 }
 function refreshHome(){
   if(!S.user) return;
-  $('helloTitle').textContent = 'Oi, ' + S.user.name.split(' ')[0] + '!';
+  $('helloTitle').textContent = 'Olá, ' + S.user.name.split(' ')[0] + '!';
   $('xpPill').textContent = S.user.xp||0;
   $('coinPill').textContent = S.user.coins||0;
   $('lvlPill').textContent = levelOf(S.user.xp||0);
@@ -2310,7 +2310,7 @@ function freeGuidedReply(text){
   var t=norm(text||'');
   var name=(S.user&&S.user.name||'').split(' ')[0];
   if(/\b(oi|ola|hello|hola|bonjour|ciao|bom dia|boa tarde|boa noite|hey|hi)\b/.test(t)){
-    return {lang:'Hello! How are you?', pt:'Oi'+(name?', '+name:'')+'! Tudo bem? Me conta alguma coisa em '+L.name+' ou pergunta como se diz alguma palavra.', correction:null};
+    return {lang:'Hello! How are you?', pt:'Olá'+(name?', '+name:'')+'! Tudo bem? Me conta alguma coisa em '+L.name+' ou pergunta como se diz alguma palavra.', correction:null};
   }
   if(t.indexOf('tudo bem')>=0 || t.indexOf('como voce esta')>=0 || t.indexOf('how are you')>=0 || t.indexOf('como estas')>=0 || t.indexOf('comment vas')>=0 || t.indexOf('come stai')>=0){
     return {lang:FREE_HI[S.lang], pt:'Estou ótima! E você, como está?', correction:null};
@@ -2505,7 +2505,7 @@ function freeGreet(){
   var name=(S.user&&S.user.name||'').split(' ')[0];
   var hora=new Date().getHours();
   var saud=hora<12?'Bom dia':(hora<18?'Boa tarde':'Boa noite');
-  var greet='Oi'+(name?', '+name:'')+'! Tudo bom? Como estão os estudos hoje? Me conta — estou te ouvindo.';
+  var greet='Olá'+(name?', '+name:'')+'! Tudo bom? Como estão os estudos hoje? Me conta — estou te ouvindo.';
   bubble('🗣️ '+esc(greet), 'Fale no microfone ou digite abaixo. Cada troca vale +5 XP.');
   $('stageStatus').textContent='Ouvindo...';
   speakParts([[greet,'pt-BR']]).then(function(){ freeListen(); });
@@ -3447,12 +3447,12 @@ $('authGo').onclick=function(){
     if(ACCOUNTS[email]){ msg.textContent='Já existe uma conta com esse e-mail. Toque em "Já tenho conta".'; return; }
     S.user={name:name, email:email, pass:hashPass(pass), gender:regGender, xp:0, coins:0, filter:false, seen:{}};
     saveUser();
-    enterApp('Oi, '+name.split(' ')[0]+'! Eu sou a Bara, sua capivara de idiomas. Vamos treinar falando?');
+    enterApp('Olá, '+name.split(' ')[0]+'! Eu sou a Bara, sua capivara de idiomas. Vamos treinar falando?');
   } else {
     var acc=ACCOUNTS[email];
     if(!acc || acc.pass!==hashPass(pass)){ msg.textContent='E-mail ou senha errados. Tente de novo ou crie uma conta.'; return; }
     S.user=acc;
-    enterApp('Oi de novo, '+acc.name.split(' ')[0]+'! Que bom te ver. Bora treinar?');
+    enterApp('Olá de novo, '+acc.name.split(' ')[0]+'! Que bom te ver. Bora treinar?');
   }
 };
 $('logoutBtn').onclick=function(){ S.user=null; S.mode=null; S.waiting=false; stopMic(); setPwShown(false); $('authPass').value=''; show('authScreen'); $('authMsg').textContent=''; };
@@ -3461,7 +3461,7 @@ function enterApp(greet){
      microfone ouvindo a resposta (pedido do Alex). Sair volta
      para o início com os modos de estudo. */
   refreshHome();
-  $('homeBubble').innerHTML='Oi! Tudo bom? Como estão os estudos hoje?<small>Escolhe um idioma e um modo abaixo.</small>';
+  $('homeBubble').innerHTML='Olá! Tudo bom? Como estão os estudos hoje?<small>Escolhe um idioma e um modo abaixo.</small>';
   startMode('free');
 }
 
@@ -3518,7 +3518,7 @@ document.querySelectorAll('[data-gender-set]').forEach(function(b){
   refreshOfflineDiag(); /* v1.3: mostra no diagnóstico que o reconhecimento prefere offline */
   var last=null;
   try{ last=localStorage.getItem('bara_last'); }catch(e){}
-  if(last && ACCOUNTS[last]){ S.user=ACCOUNTS[last]; refreshHome(); show('homeScreen'); $('homeBubble').innerHTML='Oi! Tudo bom? Como estão os estudos hoje?<small>Estou te ouvindo aqui mesmo — pode falar comigo ou pedir um estudo.</small><br><button class="btn" id="greetBtn" type="button" style="margin-top:10px">👋 Falar com a Bara</button>'; var gb=$('greetBtn'); if(gb) gb.onclick=function(){ startMode('free'); }; }
+  if(last && ACCOUNTS[last]){ S.user=ACCOUNTS[last]; refreshHome(); show('homeScreen'); $('homeBubble').innerHTML='Olá! Tudo bom? Como estão os estudos hoje?<small>Estou te ouvindo aqui mesmo — pode falar comigo ou pedir um estudo.</small><br><button class="btn" id="greetBtn" type="button" style="margin-top:10px">👋 Falar com a Bara</button>'; var gb=$('greetBtn'); if(gb) gb.onclick=function(){ startMode('free'); }; }
 })();
 window.addEventListener('beforeunload', function(){ if(S.user){ try{ localStorage.setItem('bara_last', S.user.email); }catch(e){} } });
 
