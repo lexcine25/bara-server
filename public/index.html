@@ -388,7 +388,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.6 build ola-1</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.7 build painel-contas-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -864,6 +864,42 @@ try{ ACCOUNTS = JSON.parse(localStorage.getItem('bara_accounts')||'{}'); }catch(
 function hashPass(p){ var h=5381; for(var i=0;i<p.length;i++){ h=((h<<5)+h+p.charCodeAt(i))|0; } return 'h'+(h>>>0).toString(36); }
 function levelOf(xp){ return Math.floor(xp/100)+1; }
 
+/* ---- Conta no servidor + liberação do Alex (v2.7) ----
+   Cadastro novo nasce aguardando o Alex liberar no painel /admin.
+   Conta local antiga migra para o servidor no primeiro login. */
+var baraToken=null;
+try{ baraToken=localStorage.getItem('bara_token'); }catch(e){}
+function baraBase(){ return (typeof BARA_API!=='undefined' && BARA_API && BARA_API!=='.') ? BARA_API : ''; }
+function baraAuthHeaders(){ var h={'Content-Type':'application/json'}; if(baraToken) h['Authorization']='Bearer '+baraToken; return h; }
+function baraSetToken(t){ baraToken=t||null; try{ if(t) localStorage.setItem('bara_token',t); else localStorage.removeItem('bara_token'); }catch(e){} }
+function baraApi(path,body){
+  return fetch(baraBase()+path,{method:body?'POST':'GET',headers:baraAuthHeaders(),body:body?JSON.stringify(body):undefined})
+    .then(function(r){ return r.json().catch(function(){return {};}).then(function(j){
+      if(!r.ok){ var e=new Error(j.error||'Erro no servidor'); e.status=r.status; e.data=j; throw e; }
+      return j;
+    }); });
+}
+var baraSyncTimer=null;
+function baraSyncProgress(){
+  if(!baraToken || !S.user) return;
+  clearTimeout(baraSyncTimer);
+  baraSyncTimer=setTimeout(function(){
+    var prog={}; Object.keys(S.user).forEach(function(k){ if(k!=='pass') prog[k]=S.user[k]; });
+    prog.language=S.lang||'en';
+    baraApi('/api/progress',{progress:prog}).catch(function(){});
+  },800);
+}
+function baraApplyServerUser(j,pass){
+  var local=ACCOUNTS[j.user.email]||{};
+  var prog=j.progress||{};
+  S.user=Object.assign({},local,prog,{name:j.user.name,email:j.user.email,gender:j.user.gender||local.gender||regGender,pass:hashPass(pass)});
+  S.user.xp=Math.max(local.xp||0,prog.xp||0);
+  S.user.coins=Math.max(local.coins||0,prog.coins||0);
+  if(!S.user.seen) S.user.seen={};
+  saveUser();
+}
+
+
 /* ---------- telas ---------- */
 function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); }); $(id).classList.add('on'); S.currentScreen=id; window.scrollTo(0,0); if(typeof ambientUpdateSingleMic==='function') ambientUpdateSingleMic(); if(typeof ambientSyncSoon==='function') ambientSyncSoon(350);
   /* v1.5 — TV/controle remoto: ao trocar de tela, o foco vai para o
@@ -880,7 +916,7 @@ function refreshHome(){
   $('coinPill').textContent = S.user.coins||0;
   $('lvlPill').textContent = levelOf(S.user.xp||0);
 }
-function addXp(n){ if(!S.user) return; S.user.xp=(S.user.xp||0)+n; S.user.coins=(S.user.coins||0)+Math.round(n/2); saveUser(); refreshHome(); }
+function addXp(n){ if(!S.user) return; S.user.xp=(S.user.xp||0)+n; S.user.coins=(S.user.coins||0)+Math.round(n/2); saveUser(); refreshHome(); if(typeof baraSyncProgress==='function') baraSyncProgress(); }
 
 /* ---------- voz: falar ---------- */
 /* setSpeaking = a voz esta saindo DE VERDADE agora: liga a boca e o
@@ -905,7 +941,7 @@ function buscarVozMuse(text, lang, rate){
   var tentativa=function(n){
     var ctrl=(typeof AbortController!=='undefined') ? new AbortController() : null;
     var to=setTimeout(function(){ if(ctrl) try{ctrl.abort();}catch(e){} }, 9000);
-    return fetch(base+'/api/voz',{method:'POST',headers:{'Content-Type':'application/json'},
+    return fetch(base+'/api/voz',{method:'POST',headers:baraAuthHeaders(),
       body:JSON.stringify({text:text, lang:lang||'pt-BR', rate:rate||S.voiceRate}),
       signal:ctrl?ctrl.signal:undefined})
     .then(function(r){ clearTimeout(to); if(!r.ok) throw new Error('voz '+r.status); return r.blob(); })
@@ -1365,7 +1401,7 @@ function ouvirGravandoWeb(t){
       reader.onload=function(){
         var b64=String(reader.result||'').split(',')[1]||'';
         var base=(typeof BARA_API!=='undefined' && BARA_API)?BARA_API:'https://bara-server-production-29e04c98.up.railway.app';
-        fetch(base+'/api/ouvir',{method:'POST',headers:{'Content-Type':'application/json'},
+        fetch(base+'/api/ouvir',{method:'POST',headers:baraAuthHeaders(),
           body:JSON.stringify({audio:b64,mime:blob.type,lang:S.listenLang||'pt-BR'})})
         .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||('ouvir '+r.status)); return j; }); })
         .then(function(j){
@@ -2227,7 +2263,7 @@ function askBaraAIOnce(message, spokenLang){
        usuário duas vezes para a IA. */
     var payload={message:message, lang:S.lang, spokenLang:spokenLang||null, history:(S.freeHistory||[]).slice(0,-1).slice(-4), userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:!!(S.user&&S.user.filter), gender:(S.user&&S.user.gender)||null, rate:S.voiceRate||null};
     try{
-      fetch(BARA_API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+      fetch(BARA_API+'/api/chat',{method:'POST',headers:baraAuthHeaders(),body:JSON.stringify(payload)})
       .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }).catch(function(){ return {status:r.status, j:null}; }); })
       .then(function(res){
         /* 200 com reply -> IA; 503 (sem chave), 502 (erro do Google),
@@ -3119,7 +3155,7 @@ function mathAskAI(problem){
     var finish=function(v){ if(done) return; done=true; clearTimeout(timer); resolve(v); };
     if(typeof fetch!=='function'){ finish({ok:false, reason:'network'}); return; }
     try{
-      fetch(BARA_API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+      fetch(BARA_API+'/api/chat',{method:'POST',headers:baraAuthHeaders(),body:JSON.stringify({
         message:'Resolva passo a passo, em português simples, este problema de matemática: '+problem+'. Responda só com a explicação e o resultado final.',
         lang:'pt', spokenLang:'pt', history:[], userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:false, gender:(S.user&&S.user.gender)||null})})
       .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }).catch(function(){ return {status:r.status, j:null}; }); })
@@ -3426,7 +3462,7 @@ $('authSwitch').onclick=function(){
   regMode=!regMode;
   $('authTitle').textContent = regMode ? 'Criar conta' : 'Entrar';
   $('authSwitch').textContent = regMode ? 'Já tenho conta' : 'Criar conta';
-  $('authGo').textContent = regMode ? 'Criar conta e entrar' : 'Entrar';
+  $('authGo').textContent = regMode ? 'Criar conta' : 'Entrar';
   $('regFields').classList.toggle('hidden', !regMode);
   $('authMsg').textContent='';
   setPwShown(false);
@@ -3440,22 +3476,55 @@ $('authGo').onclick=function(){
   var pass=$('authPass').value;
   var msg=$('authMsg');
   if(!email || email.indexOf('@')<0){ msg.textContent='Digite um e-mail válido.'; return; }
-  if(!pass || pass.length<4){ msg.textContent='A senha precisa de pelo menos 4 letras.'; return; }
+  if(!pass || pass.length<4){ msg.textContent='Digite sua senha.'; return; }
+  var btn=$('authGo'); btn.disabled=true;
+  function done(){ btn.disabled=false; }
+  function enterOk(j,isNew){
+    done(); baraSetToken(j.token); baraApplyServerUser(j,pass); baraSyncProgress();
+    enterApp(isNew ? 'Olá, '+S.user.name.split(' ')[0]+'! Eu sou a Bara, sua capivara de idiomas. Vamos treinar falando?'
+                   : 'Olá de novo, '+S.user.name.split(' ')[0]+'! Que bom te ver. Bora treinar?');
+  }
+  function waiting(j){
+    done(); baraSetToken(null);
+    msg.textContent=(j && j.message) || 'Conta criada! Agora é só aguardar o Alex liberar seu acesso. Depois é só entrar com seu e-mail e senha.';
+  }
   if(regMode){
     var name=$('regName').value.trim();
-    if(!name){ msg.textContent='Digite seu nome.'; return; }
-    if(ACCOUNTS[email]){ msg.textContent='Já existe uma conta com esse e-mail. Toque em "Já tenho conta".'; return; }
-    S.user={name:name, email:email, pass:hashPass(pass), gender:regGender, xp:0, coins:0, filter:false, seen:{}};
-    saveUser();
-    enterApp('Olá, '+name.split(' ')[0]+'! Eu sou a Bara, sua capivara de idiomas. Vamos treinar falando?');
+    if(!name){ done(); msg.textContent='Digite seu nome.'; return; }
+    if(pass.length<8 || !/[A-ZÀ-Þ]/.test(pass) || !/[a-zà-ÿ]/.test(pass) || !/[0-9]/.test(pass)){
+      done(); msg.textContent='A senha precisa de pelo menos 8 caracteres, com maiúscula, minúscula e número.'; return;
+    }
+    baraApi('/api/register',{name:name,email:email,password:pass,gender:regGender}).then(function(j){
+      if(j.pending){ waiting(j); return; }
+      enterOk(j,true);
+    }).catch(function(err){ done(); msg.textContent=err.message||'Não consegui criar a conta. Tente de novo.'; });
   } else {
-    var acc=ACCOUNTS[email];
-    if(!acc || acc.pass!==hashPass(pass)){ msg.textContent='E-mail ou senha errados. Tente de novo ou crie uma conta.'; return; }
-    S.user=acc;
-    enterApp('Olá de novo, '+acc.name.split(' ')[0]+'! Que bom te ver. Bora treinar?');
+    baraApi('/api/login',{email:email,password:pass}).then(function(j){ enterOk(j,false); })
+    .catch(function(err){
+      if(err && err.status===403){ done(); baraSetToken(null); msg.textContent=err.message; return; }
+      var acc=ACCOUNTS[email];
+      if(err && err.status===401 && acc && acc.pass===hashPass(pass)){
+        /* Conta local antiga: envia para o servidor (aguardando liberação). */
+        baraApi('/api/register',{name:acc.name,email:email,password:pass,gender:acc.gender||regGender}).then(function(j){
+          if(j.pending){ waiting(j); return; }
+          enterOk(j,false);
+        }).catch(function(e2){
+          done();
+          msg.textContent=(e2 && e2.status===400)
+            ? 'Sua senha antiga é curta para a conta nova. Toque em "Criar conta", use o mesmo e-mail e uma senha com 8 caracteres, maiúscula, minúscula e número.'
+            : (e2.message||'Não consegui enviar sua conta para liberação.');
+        });
+        return;
+      }
+      if(err && err.status===401){ done(); msg.textContent='E-mail ou senha errados. Tente de novo ou crie uma conta.'; return; }
+      /* Sem internet/servidor: conta local já conhecida entra offline. */
+      done();
+      if(acc && acc.pass===hashPass(pass)){ S.user=acc; enterApp('Olá de novo, '+acc.name.split(' ')[0]+'! Que bom te ver. Bora treinar?'); return; }
+      msg.textContent='Sem conexão com o servidor agora. Confere a internet e tenta de novo.';
+    });
   }
 };
-$('logoutBtn').onclick=function(){ S.user=null; S.mode=null; S.waiting=false; stopMic(); setPwShown(false); $('authPass').value=''; show('authScreen'); $('authMsg').textContent=''; };
+$('logoutBtn').onclick=function(){ if(baraToken) baraApi('/api/logout',{}).catch(function(){}); baraSetToken(null); S.user=null; S.mode=null; S.waiting=false; stopMic(); setPwShown(false); $('authPass').value=''; show('authScreen'); $('authMsg').textContent=''; };
 function enterApp(greet){
   /* Ao abrir/entrar, a Bara já cumprimenta falando e abre o
      microfone ouvindo a resposta (pedido do Alex). Sair volta
@@ -3818,7 +3887,7 @@ function ambientTranscribe(blob, seq){
     var b64=String(reader.result||'').split(',')[1]||'';
     var ctrl=(window.AbortController ? new AbortController() : null);
     var timer=ctrl ? setTimeout(function(){ try{ctrl.abort();}catch(e){} }, 9000) : null;
-    fetch(BARA_API+'/api/ouvir',{method:'POST',headers:{'Content-Type':'application/json'},
+    fetch(BARA_API+'/api/ouvir',{method:'POST',headers:baraAuthHeaders(),
       body:JSON.stringify({audio:b64,mime:blob.type||'audio/webm'}),signal:ctrl?ctrl.signal:undefined})
     .then(function(r){ if(timer) clearTimeout(timer); return r.json().catch(function(){ return {ok:false}; }); })
     .then(function(j){
@@ -3916,7 +3985,7 @@ function ambientSetAuthMode(reg){
   regMode=!!reg;
   $('authTitle').textContent=regMode?'Criar conta':'Entrar';
   $('authSwitch').textContent=regMode?'Já tenho conta':'Criar conta';
-  $('authGo').textContent=regMode?'Criar conta e entrar':'Entrar';
+  $('authGo').textContent=regMode?'Criar conta':'Entrar';
   $('regFields').classList.toggle('hidden', !regMode);
   $('authMsg').textContent='';
   if(typeof setPwShown==='function') setPwShown(false);
