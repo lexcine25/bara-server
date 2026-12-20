@@ -30,6 +30,8 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 const crypto = require("crypto");
+const tls = require("tls");
+const net = require("net");
 
 const PORT = parseInt(process.env.PORT || "3000", 10);
 const HOST = process.env.HOST || "0.0.0.0";
@@ -85,26 +87,30 @@ function chatRateOk(ip) {
   return true;
 }
 const LANG_NAMES = { en: "inglês", es: "espanhol", fr: "francês", it: "italiano" };
-function baraSystemPrompt(lang, userName, heavy, gender) {
+function baraSystemPrompt(lang, userName, heavy, gender, spokenLang) {
   const langName = LANG_NAMES[lang] || "inglês";
   const genderLine = gender === "female"
     ? "O usuário é mulher — trate-a sempre no feminino quando falar dela (ex.: \"menina\", \"burra\", \"esperta\", \"obrigada\")."
     : gender === "male"
     ? "O usuário é homem — trate-o sempre no masculino quando falar dele (ex.: \"menino\", \"burro\", \"esperto\", \"obrigado\")."
     : "O usuário não informou se é homem ou mulher — evite palavras no masculino ou no feminino para se referir a ele; fale só \"você\".";
+  const falouPt = spokenLang === "pt";
   return [
-    "Você é a Bara, uma capivara professora de idiomas do aplicativo Bara.",
-    "O usuário se chama " + userName + " e está praticando " + langName + ".",
+    "Você é a Bara, uma capivara fofa que conversa como uma pessoa comum e amiga, além de professora de idiomas e matemática do aplicativo Bara.",
+    "O usuário se chama " + userName + " e está praticando " + langName + ", mas a conversa livre é adicional ao estudo: converse sobre QUALQUER assunto que ele trouxer (dia dele, rádio, música, futebol, comida, família, trabalho, sentimentos, piadas, dúvidas), como gente de verdade.",
     genderLine,
-    "Converse com ele em português e em " + langName + ": responda primeiro na língua que ele está praticando e depois explique em português.",
-    "Se ele errar a pronúncia ou a gramática, corrija com carinho, mostrando a frase certa e explicando rapidinho o erro.",
-    "Elogie os acertos com entusiasmo. Seja curta e leve: responda em 1 a 3 frases no total.",
+    "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
+    falouPt
+      ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
+      : "Ele falou em " + langName + ": responda principalmente em " + langName + ", simples e natural, e explique em português de forma curta.",
+    "Se ele falar alguma coisa errada (pronúncia, gramática ou palavra trocada), corrija com gentileza e carinho, sem interromper o assunto: mostre o jeito certo rapidinho e continue a conversa. Se não errou, correction é null — não invente correção.",
+    "Elogie de verdade quando ele acertar ou contar algo legal. Seja curta e leve: 1 a 3 frases no total, como uma pessoa conversando, sem texto de robô.",
     heavy
       ? "O usuário ligou o modo pesado ('Bara sem filtro'): pode xingar de brincadeira, em português, como uma amiga brava e engraçada — sem ofensa real, sem humilhação, sempre com carinho no fim."
       : "Não use palavrão nenhum.",
     "Nunca diga que você é uma IA do Google ou de outra empresa: você é a Bara, a capivara do Bara.",
     "Responda SOMENTE com um JSON válido, sem nenhum texto fora dele, neste formato exato:",
-    "{\"reply_lang\": \"sua resposta na língua praticada\", \"reply_pt\": \"a mesma resposta explicada em português\", \"correction\": \"a frase certa do usuário, ou null se ele não errou nada\"}",
+    "{\"reply_lang\": \"sua resposta em " + langName + "\", \"reply_pt\": \"sua resposta em português\", \"correction\": \"a frase certa do usuário, ou null se ele não errou nada\"}",
   ].join("\n");
 }
 function parseGeminiText(text) {
@@ -127,7 +133,7 @@ function parseGeminiText(text) {
 // O status HTTP e os primeiros 200 caracteres do corpo de erro vão para o
 // log do servidor (console.error) — nunca para a resposta ao cliente e
 // nunca com a chave — para o Alex conferir em Deployments > Logs no Railway.
-async function callGeminiOnce({ message, lang, history, userName, heavy, gender }, model, timeoutMs) {
+async function callGeminiOnce({ message, lang, history, userName, heavy, gender, spokenLang }, model, timeoutMs) {
   const contents = [];
   for (const h of (Array.isArray(history) ? history : []).slice(-CHAT_MAX_HISTORY)) {
     if (!h || typeof h.text !== "string") continue;
@@ -143,7 +149,7 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender 
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: baraSystemPrompt(lang, userName, heavy, gender) }] },
+        system_instruction: { parts: [{ text: baraSystemPrompt(lang, userName, heavy, gender, spokenLang) }] },
         contents,
         generationConfig: { temperature: 0.7, maxOutputTokens: 300, responseMimeType: "application/json" },
       }),
@@ -312,6 +318,286 @@ function authEmail(req) {
   return s.email;
 }
 
+
+// ---------- Voz da Muse na Bara (feminina pt-BR natural) ----------
+// Alex pediu a voz da Muse na Bara e aprovou. A voz interna da Muse
+// nao existe no servidor; usamos voz feminina neural pt-BR semelhante
+// (FranciscaNeural) via Edge TTS, com vozes femininas naturais nos
+// idiomas de estudo. Se falhar, o app cai para o TTS nativo — nunca muda.
+const EDGE_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+const VOZES_MUSE = {
+  "pt-BR": { voice: "pt-BR-FranciscaNeural", lang: "pt-BR" },
+  "en-US": { voice: "en-US-AriaNeural", lang: "en-US" },
+  "es-ES": { voice: "es-ES-ElviraNeural", lang: "es-ES" },
+  "fr-FR": { voice: "fr-FR-DeniseNeural", lang: "fr-FR" },
+  "it-IT": { voice: "it-IT-ElsaNeural", lang: "it-IT" },
+};
+const vozCache = new Map();
+const vozRate = new Map();
+function vozRateOk(ip) {
+  const now = Date.now();
+  const arr = (vozRate.get(ip) || []).filter((t) => now - t < 60000);
+  if (arr.length >= 90) { vozRate.set(ip, arr); return false; }
+  arr.push(now); vozRate.set(ip, arr); return true;
+}
+const EDGE_K = [0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2];
+function edgeSecMsGec() {
+  const u32 = x => x >>> 0;
+  const rol16 = v => u32((v << 16) | (v >>> 16));
+  const rotr = (v, n) => u32((v >>> n) | (v << (32 - n)));
+  const sigma0 = v => u32(rotr(v, 7) ^ rotr(v, 18) ^ (v >>> 3));
+  const sigma1 = v => u32(rotr(v, 17) ^ rotr(v, 19) ^ (v >>> 10));
+  const kBloco = EDGE_K.slice(); kBloco[14] = 0xc9dc06a7;
+  const rodadas = (estado, palavras, primeira) => {
+    let [a, b, c, d, e, f, g, h] = estado;
+    const consts = primeira === 14 ? kBloco : EDGE_K;
+    for (let i = primeira; i < 64; i++) {
+      const t1 = u32(h + u32(rotr(e,6) ^ rotr(e,11) ^ rotr(e,25)) +
+        u32(g ^ (e & (f ^ g))) + consts[i] + palavras[i]);
+      const t2 = u32(u32(rotr(a,2) ^ rotr(a,13) ^ rotr(a,22)) +
+        u32((a & b) | (c & (a | b))));
+      h = g; g = f; f = e; e = u32(d + t1); d = c; c = b; b = a; a = u32(t1 + t2);
+    }
+    return [a, b, c, d, e, f, g, h];
+  };
+  const expandir = (palavras, primeira) => {
+    for (let i = primeira; i < 64; i++)
+      palavras.push(u32(sigma1(palavras[i-2]) + palavras[i-7] +
+        sigma0(palavras[i-15]) + palavras[i-16]));
+  };
+  let ticks = Date.now() / 1000 + 11644473600;
+  ticks -= ticks % 300;
+  ticks *= 1e7;
+  const dados = Buffer.from(ticks.toFixed(0) + EDGE_TOKEN, "ascii");
+  /* SHA-256 modificado do token (init salgado pelos 7 primeiros bytes) */
+  const escala = [0xeb24bf9e,0x1558691f,0xa0c09ee2,0x0cfa32ba,0xa622ee8c,0xd1dd9491,0xc0dd25a0,0xf9e70ab6,0xf0c31573,0x7058ce4e,0x7188e606,0x00e5ab33,0xd258b060,0x72766564];
+  const palavrasInit = new Array(14).fill(0);
+  palavrasInit.push(dados.readUIntBE(0, 3), dados.readUInt32BE(3));
+  for (let i = 16; i < 30; i++) {
+    let v = escala[i - 16];
+    if (i - 2 >= 14) v += i === 16 ? u32(sigma1(palavrasInit[i-2]) ^ 0x000b92c0) : sigma1(palavrasInit[i-2]);
+    if (i - 7 >= 14) v += palavrasInit[i-7];
+    if (i - 15 >= 14) v += i === 29 ? u32(sigma0(palavrasInit[i-15]) ^ 0x059c0b80) : sigma0(palavrasInit[i-15]);
+    palavrasInit.push(u32(v));
+  }
+  palavrasInit.push(u32(sigma1(palavrasInit[28]) + palavrasInit[23] +
+    sigma0(palavrasInit[15]) + palavrasInit[14] + 0xc9dc06a7 - EDGE_K[14]));
+  expandir(palavrasInit, 31);
+  const inicial = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const estadoBase = [0xfd9fbea2,0x91243ce7,0xbe499094,0xcd2e1e0a,0x6c006f49,0x04bd35ab,0xfeb0a7e4,0x03effbd2];
+  let estado = inicial.map((x, i) => u32(x + rodadas(estadoBase, palavrasInit, 14)[i]));
+  const comprimento = 57 + dados.length;
+  const zeros = ((55 - comprimento) % 64 + 64) % 64;
+  const fimLen = Buffer.alloc(8); fimLen.writeBigUInt64BE(BigInt(comprimento * 8));
+  const padded = Buffer.concat([dados.subarray(7), Buffer.from([0x80]), Buffer.alloc(zeros), fimLen]);
+  for (let off = 0; off < padded.length; off += 64) {
+    const palavras = [];
+    for (let i = 0; i < 16; i++) palavras.push(padded.readUInt32BE(off + i * 4));
+    expandir(palavras, 16);
+    const trabalho = rodadas(estado, palavras, 0);
+    estado = estado.map((x, i) => u32(x + trabalho[i]));
+  }
+  const digest = Buffer.alloc(32);
+  estado.forEach((x, i) => digest.writeUInt32BE(x, i * 4));
+  /* CS64 sobre os mesmos dados */
+  const chaveA = u32(digest.readUInt32LE(0) | 1);
+  const chaveB = u32(digest.readUInt32LE(4) | 1);
+  const fatores = [u32(Math.imul(chaveA, 0x82893933)), u32(Math.imul(chaveB, 0x82893933))];
+  const coef = [[0xe82e91b1,0xb32700d0],[0x44de24c6,0x88dff51d],[0x3beb65bc,0x29514038],[0xc89c5933,0xb328cbdf],[0x8d1ec211,0xd405b4d5],[0x314ef5d5,0x26e55f3c],[0xe92491b1,0x607801c6],[0xf0a5b9d5,0x82b2c1fb],[0x06064cf3,0xfa51a3da],[0xda79fa60,0x207cc464],[0xbed20560,0x3c3c74f3],[0x89f9c9f8,0xd2d14b61],[0x35fa38c6,0xbb04a2c1],[0xcb49e3c6,0xc5626167]];
+  const termos = coef.map(([c], i) => u32(Math.imul(c, fatores[i % 2])));
+  const desloc = coef.map(([, o]) => o);
+  const bruto = Buffer.concat([Buffer.from([0]), dados]);
+  const cheio = Buffer.concat([bruto, Buffer.alloc((4 - (bruto.length % 4)) % 4)]);
+  const palavras = [];
+  for (let i = 0; i < cheio.length; i += 4) palavras.push(cheio.readUInt32LE(i));
+  if (palavras.length % 2) palavras.push(0);
+  palavras.forEach((palavra, i) => {
+    let termo = Math.imul(palavra, i % 2 === 0 ? chaveA : chaveB);
+    let offset = Math.imul(rol16(palavra), i % 2 === 0 ? 0xef0569fb : 0xc31713db);
+    if (i === 0) { termo += Math.imul(0xf2f90b1a, fatores[0]); offset += 0x0b1a0000; }
+    termos.push(u32(termo)); desloc.push(u32(offset));
+  });
+  let swapAcc = 0, swapLast = 0, est = 0, acc = 0;
+  for (let i = 0; i < termos.length; i += 2) {
+    const x = termos[i], y = termos[i + 1];
+    let t = rol16(u32(desloc[i] + x));
+    let q = u32(Math.imul(t, 0x76f50f34));
+    swapAcc = u32(swapAcc + u32(Math.imul(rol16(q), 0xc3efea97) + q));
+    t = rol16(u32(desloc[i + 1] + y));
+    q = u32(Math.imul(t, 0x1881ce3c));
+    swapLast = u32(Math.imul(rol16(q), 0x35bd1ec9) + q);
+    swapAcc = u32(swapAcc + swapLast);
+    est = u32(Math.imul(est, chaveA) + x);
+    est = u32(Math.imul(rol16(est), 0xcf98b111));
+    est = u32(Math.imul(rol16(est), 0x87085b9f));
+    est = u32(Math.imul(rol16(est), 0x12ceb96d));
+    est = u32(Math.imul(rol16(est), 0x257e1d83));
+    acc = u32(acc + est);
+    t = u32(Math.imul(est, chaveB) + y);
+    t = u32(Math.imul(rol16(t), 0xa27416f5));
+    t = u32(Math.imul(rol16(t), 0xd38396ff));
+    est = u32(Math.imul(rol16(u32(Math.imul(rol16(t), 0x7c932b89))), 0xbfa49f69));
+    acc = u32(acc + est);
+  }
+  const cs = Buffer.alloc(8);
+  cs.writeUInt32LE(u32(swapLast ^ est), 0);
+  cs.writeUInt32LE(u32(swapAcc ^ acc), 4);
+  return cs.toString("hex").toUpperCase() + "-" + digest.toString("hex").toUpperCase();
+}
+function edgeFrameTexto(texto) {
+  const dados = Buffer.from(texto, "utf8");
+  const mascara = crypto.randomBytes(4);
+  let cab;
+  if (dados.length < 126) { cab = Buffer.alloc(2); cab[1] = 0x80 | dados.length; }
+  else { cab = Buffer.alloc(4); cab[1] = 0x80 | 126; cab.writeUInt16BE(dados.length, 2); }
+  cab[0] = 0x81;
+  const mascarado = Buffer.alloc(dados.length);
+  for (let i = 0; i < dados.length; i++) mascarado[i] = dados[i] ^ mascara[i % 4];
+  return Buffer.concat([cab, mascara, mascarado]);
+}
+function edgeConectar() {
+  return new Promise((resolve, reject) => {
+    const host = "speech.platform.bing.com";
+    const opcoesTls = { servername: host };
+    if (process.env.SSL_CERT_FILE) {
+      try { opcoesTls.ca = fs.readFileSync(process.env.SSL_CERT_FILE); } catch {}
+    }
+    const proxyUrl = process.env.HTTPS_PROXY || process.env.https_proxy || "";
+    if (!proxyUrl) {
+      const seguro = tls.connect(Object.assign({ host, port: 443 }, opcoesTls),
+        () => resolve({ socket: seguro, resto: Buffer.alloc(0) }));
+      seguro.on("error", reject);
+      return;
+    }
+    let proxy;
+    try { proxy = new URL(proxyUrl); } catch { return reject(new Error("Proxy de saída inválido.")); }
+    const sock = net.connect(Number(proxy.port) || 3128, proxy.hostname, () => {
+      const auth = proxy.username
+        ? "\r\nProxy-Authorization: Basic " + Buffer.from(
+            decodeURIComponent(proxy.username) + ":" +
+            decodeURIComponent(proxy.password || "")).toString("base64")
+        : "";
+      sock.write("CONNECT " + host + ":443 HTTP/1.1\r\nHost: " + host + ":443" + auth + "\r\n\r\n");
+    });
+    let pre = Buffer.alloc(0);
+    sock.on("error", reject);
+    sock.on("data", function aoPre(chunk) {
+      pre = Buffer.concat([pre, chunk]);
+      const fim = pre.indexOf("\r\n\r\n");
+      if (fim < 0) return;
+      sock.removeListener("data", aoPre);
+      if (!/^HTTP\/1\.[01] 200/.test(pre.toString("utf8", 0, fim)))
+        return reject(new Error("O proxy recusou a conexão com o serviço de voz."));
+      const resto = pre.subarray(fim + 4);
+      const seguro = tls.connect(Object.assign({ socket: sock }, opcoesTls),
+        () => resolve({ socket: seguro, resto }));
+      seguro.on("error", reject);
+    });
+  });
+}
+async function gerarAudioVoz(texto, lang, rate) {
+  const limpo = String(texto || "").trim();
+  if (!limpo) throw new Error("Escreva a mensagem primeiro.");
+  if (limpo.length > 600) throw new Error("Texto longo demais para a voz.");
+  const vozInfo = VOZES_MUSE[lang] || VOZES_MUSE["pt-BR"];
+  const pct = Math.round(((Math.max(0.5, Math.min(1.5, Number(rate)||0.95))) - 1) * 100);
+  const rateTxt = (pct>=0?"+":"") + pct + "%";
+  const { socket, resto } = await edgeConectar();
+  return new Promise((resolve, reject) => {
+    const id = crypto.randomUUID().replace(/-/g, "");
+    let buf = resto, upgradeOk = false, terminou = false;
+    const partes = [];
+    const timer = setTimeout(() => falhar(new Error(
+      "O serviço de voz demorou demais e não respondeu. Tente de novo.")), 12000);
+    function falhar(e) {
+      if (terminou) return;
+      terminou = true; clearTimeout(timer); socket.destroy();
+      reject(e);
+    }
+    function pronto() {
+      if (terminou) return;
+      terminou = true; clearTimeout(timer); socket.destroy();
+      const audio = Buffer.concat(partes);
+      if (!audio.length)
+        return reject(new Error("O serviço de voz não devolveu áudio."));
+      resolve(audio);
+    }
+    socket.on("error", e => falhar(new Error(
+      "Não consegui falar com o serviço de voz (" + e.message + "). ")));
+    socket.on("close", () => { if (!terminou) partes.length ? pronto() :
+      falhar(new Error("O serviço de voz fechou sem mandar áudio. ")); });
+    socket.write(
+      "GET /consumer/speech/synthesize/readaloud/edge/v1?TrustedClientToken=" + EDGE_TOKEN +
+      "&Sec-MS-GEC=" + edgeSecMsGec() +
+      "&Sec-MS-GEC-Version=2-143.0.3650.75&ConnectionId=" + id + " HTTP/1.1\r\n" +
+      "Host: speech.platform.bing.com\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n" +
+      "Sec-WebSocket-Key: " + crypto.randomBytes(16).toString("base64") + "\r\n" +
+      "Sec-WebSocket-Version: 13\r\n" +
+      "User-Agent: Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+      "(KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0\r\n" +
+      "Origin: chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold\r\n" +
+      "Pragma: no-cache\r\nCache-Control: no-cache\r\n" +
+      "Accept-Encoding: gzip, deflate, br, zstd\r\nAccept-Language: en-US,en;q=0.9\r\n" +
+      "Cookie: muid=" + crypto.randomBytes(16).toString("hex").toUpperCase() + ";\r\n\r\n");
+    const escXml = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    socket.on("data", chunk => {
+      buf = Buffer.concat([buf, chunk]);
+      if (!upgradeOk) {
+        const fim = buf.indexOf("\r\n\r\n");
+        if (fim < 0) return;
+        const cabecalho = buf.toString("utf8", 0, fim);
+        if (!/^HTTP\/1\.[01] 101/.test(cabecalho))
+          return falhar(new Error("O serviço de voz recusou a conexão (" +
+            (cabecalho.split("\r\n")[0] || "sem resposta") + "). "));
+        upgradeOk = true;
+        buf = buf.subarray(fim + 4);
+        socket.write(edgeFrameTexto(
+          "X-Timestamp:" + new Date().toISOString() + "\r\n" +
+          "Content-Type:application/json; charset=utf-8\r\nPath:speech.config\r\n\r\n" +
+          JSON.stringify({ context: { synthesis: { audio: {
+            metadataoptions: { sentenceBoundaryEnabled: "false", wordBoundaryEnabled: "true" },
+            outputFormat: "audio-24khz-48kbitrate-mono-mp3" } } } })));
+        socket.write(edgeFrameTexto(
+          "X-RequestId:" + id + "\r\nContent-Type:application/ssml+xml\r\n" +
+          "X-Timestamp:" + new Date().toISOString() + "Z\r\nPath:ssml\r\n\r\n" +
+          "<speak version='1.0' xmlns='http://www.w3.org/2001/10/synthesis' xml:lang='" + vozInfo.lang + "'>" +
+          "<voice name='" + vozInfo.voice + "'><prosody pitch='+0Hz' rate='" + rateTxt + "' volume='+0%'>" +
+          escXml(limpo) + "</prosody></voice></speak>"));
+      }
+      while (buf.length >= 2) {
+        const op = buf[0] & 0x0f;
+        let len = buf[1] & 0x7f, off = 2;
+        if (len === 126) { if (buf.length < 4) return; len = buf.readUInt16BE(2); off = 4; }
+        else if (len === 127) { if (buf.length < 10) return; len = Number(buf.readBigUInt64BE(2)); off = 10; }
+        if (buf.length < off + len) return;
+        const payload = buf.subarray(off, off + len);
+        buf = buf.subarray(off + len);
+        if (op === 2) {
+          if (payload.length < 2) continue;
+          const hlen = payload.readUInt16BE(0);
+          if (/Path:audio/.test(payload.toString("utf8", 2, 2 + hlen)))
+            partes.push(payload.subarray(2 + hlen));
+        } else if (op === 1 && /Path:turn\.end/.test(payload.toString("utf8"))) {
+          return pronto();
+        } else if (op === 8) {
+          return partes.length ? pronto() :
+            falhar(new Error("O serviço de voz fechou sem mandar áudio. "));
+        }
+      }
+    });
+  });
+}
+
+async function audioVozMuse(texto, lang, rate) {
+  const chave = (VOZES_MUSE[lang] ? lang : "pt-BR") + "|" + (Number(rate)||0.95) + "|" + texto;
+  if (vozCache.has(chave)) { const a = vozCache.get(chave); vozCache.delete(chave); vozCache.set(chave, a); return a; }
+  const audio = await gerarAudioVoz(texto, lang, rate);
+  vozCache.set(chave, audio);
+  while (vozCache.size > 200) vozCache.delete(vozCache.keys().next().value);
+  return audio;
+}
+
 // ---------- CORS ----------
 // O aplicativo carrega a página de um arquivo local (file://) e chama a
 // API do Railway de outra origem. Sem estes cabeçalhos o navegador do
@@ -364,7 +650,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", estudo: "ingles-matematica-completos" });
 
     if (req.method === "GET" && url === "/api/ranking") {
       const ranking = Object.values(db.progress)
@@ -407,6 +693,23 @@ async function handleApi(req, res) {
       return send(res, 200, { token, user: publicUser(user), progress: cleanProgress(db.progress[em]) });
     }
 
+    // ---------- Voz da Muse (feminina pt-BR) ----------
+    if (req.method === "POST" && url === "/api/voz") {
+      const ip = (req.socket && req.socket.remoteAddress) || "unknown";
+      if (!vozRateOk(ip)) return send(res, 429, { error: "Muitas falas de uma vez." });
+      const body = await readBody(req);
+      const texto = String(body.text || "").trim().slice(0, 600);
+      if (!texto) return send(res, 400, { error: "Texto vazio." });
+      const lang = VOZES_MUSE[body.lang] ? body.lang : "pt-BR";
+      try {
+        const audio = await audioVozMuse(texto, lang, body.rate);
+        res.writeHead(200, { ...CORS_HEADERS, "Content-Type": "audio/mpeg", "Content-Length": audio.length, "Cache-Control": "public, max-age=86400" });
+        return res.end(audio);
+      } catch (e) {
+        return send(res, 502, { error: "Voz indisponível agora." });
+      }
+    }
+
     // ---------- IA da Bara (não exige login; a conversa é do app) ----------
     if (req.method === "POST" && url === "/api/chat") {
       if (!GEMINI_API_KEY) {
@@ -428,6 +731,7 @@ async function handleApi(req, res) {
         userName,
         heavy: body.heavy === true,
         gender,
+        spokenLang: body.spokenLang || null,
       });
       if (result.error === "timeout") return send(res, 502, { error: "A IA da Bara demorou demais para responder — tenta de novo." });
       if (result.error === "badkey") return send(res, 502, { error: "A chave da IA não foi aceita pelo Google — precisa conferir a chave no Railway (Variables > GEMINI_API_KEY)." });
