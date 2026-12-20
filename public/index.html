@@ -425,7 +425,7 @@ body.tv .nivel-btn{font-size:19px;padding:16px 6px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.3 build hora-certa-1</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.3 build lembrete-5min-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -4420,7 +4420,7 @@ function ambientDeliver(text){
   text=String(text||'').trim();
   if(!text || Ambient.busy){ if(!Ambient.busy) ambientRestart(400); return; }
   if(ambientEcho(text)){ ambientStopRecognition(false); ambientRestart(700); return; }
-  Ambient.heardText=text; Ambient.failures=0;
+  Ambient.heardText=text; Ambient.failures=0; if(typeof studyReminderNote==='function') studyReminderNote();
   ambientStopRecognition(false);
   Ambient.busy=true; Ambient.busySince=Date.now();
   ambientSetUI('thinking','Você disse: “'+text+'”');
@@ -4448,6 +4448,55 @@ function ambientSpeak(parts, written){
 function ambientSayPt(text){
   return ambientSpeak([[text,'pt-BR']], text);
 }
+/* Lembrete de estudo: depois de 5 minutos com o app/site aberto sem
+   estudar nem conversar, ela chama pelo nome. Nao interrompe estudo,
+   conversa em andamento, fala dela nem processamento; se estiver
+   ocupada, o relogio recomeca e ela so chama quando estiver livre.
+   Repete a cada 5 minutos enquanto continuar sem estudar. */
+var StudyReminder={lastActivity:Date.now(),speaking:false,timer:null};
+function studyReminderNote(){ StudyReminder.lastActivity=Date.now(); }
+function studyReminderName(){
+  var n=(S.user&&S.user.name?String(S.user.name):'').trim().split(/\s+/)[0]||'';
+  return n.replace(/[^A-Za-zÀ-ÿ'-]/g,'');
+}
+function studyReminderBusy(){
+  if(!S.user || document.hidden || ambientCurrentScreen()==='authScreen') return true;
+  if(Ambient.busy || S.ttsBusy || StudyReminder.speaking) return true;
+  if(S.mode && S.mode!=='free' && S.waiting) return true;
+  if(S.mode==='math' && S.mathSub==='lesson') return true;
+  return false;
+}
+function studyReminderCheck(){
+  if(studyReminderBusy()){ studyReminderNote(); return; }
+  if(Date.now()-StudyReminder.lastActivity<5*60*1000) return;
+  StudyReminder.speaking=true; studyReminderNote();
+  var nome=studyReminderName();
+  var msg=(nome?nome+', ':'')+'vamos estudar? Você está perdendo tempo.';
+  var wasFree=(S.mode==='free' && S.waiting);
+  if(wasFree && typeof stopMic==='function') stopMic({keepVisual:true});
+  if(typeof ambientStopRecognition==='function') ambientStopRecognition(false);
+  if(ambientCurrentScreen()==='stageScreen' && typeof bubble==='function'){
+    bubble('<b>'+esc(msg)+'</b>','Fala “monta um estudo de inglês básico” ou toca num modo para começar.');
+  }
+  var done=function(){
+    StudyReminder.speaking=false; studyReminderNote();
+    if(wasFree && S.mode==='free' && S.waiting && typeof freeListen==='function') freeListen();
+    else if(typeof ambientSyncSoon==='function') ambientSyncSoon(300);
+  };
+  try{ ambientSayPt(msg).then(done).catch(done); }catch(e){ done(); }
+}
+function studyReminderInit(){
+  if(StudyReminder.timer) return;
+  studyReminderNote();
+  ['pointerdown','keydown','input','touchstart'].forEach(function(ev){
+    document.addEventListener(ev,function(){
+      var sc=ambientCurrentScreen();
+      if(sc==='stageScreen' || sc==='mathScreen') studyReminderNote();
+    },{passive:true});
+  });
+  StudyReminder.timer=setInterval(studyReminderCheck,15000);
+}
+
 function ambientSetAuthMode(reg){
   regMode=!!reg;
   $('authTitle').textContent=regMode?'Criar conta':'Entrar';
@@ -4620,6 +4669,7 @@ function ambientHandle(text){
 /* Botão fixo + retomada automática. */
 (function ambientInit(){
   var btn=$('ambientBtn');
+  studyReminderInit();
   if(btn) btn.onclick=function(){
     if(typeof warmUpBaraServer==='function') warmUpBaraServer();
     if(!Ambient.enabled || Ambient.paused || Ambient.permissionDenied) ambientEnable();
