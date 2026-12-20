@@ -76,16 +76,21 @@ function redactKey(text) {
 }
 const CHAT_MAX_MSG = 500;
 const CHAT_MAX_HISTORY = 8;
-// Anti-abuso simples: 20 chamadas de /api/chat por minuto por IP.
+// Anti-abuso simples por IP. Chat e transcrição têm limites separados:
+// a escuta em todas as páginas transcreve cada fala e depois conversa,
+// então um limite compartilhado bloquearia a Bara no meio do papo.
 const chatRate = new Map();
-function chatRateOk(ip) {
+const ouvirRate = new Map();
+function rateOk(map, ip, limit) {
   const now = Date.now();
-  const arr = (chatRate.get(ip) || []).filter((t) => now - t < 60000);
-  if (arr.length >= 20) { chatRate.set(ip, arr); return false; }
+  const arr = (map.get(ip) || []).filter((t) => now - t < 60000);
+  if (arr.length >= limit) { map.set(ip, arr); return false; }
   arr.push(now);
-  chatRate.set(ip, arr);
+  map.set(ip, arr);
   return true;
 }
+function chatRateOk(ip) { return rateOk(chatRate, ip, 20); }
+function ouvirRateOk(ip) { return rateOk(ouvirRate, ip, 90); }
 const LANG_NAMES = { en: "inglês", es: "espanhol", fr: "francês", it: "italiano" };
 function baraSystemPrompt(lang, userName, heavy, gender, spokenLang) {
   const langName = LANG_NAMES[lang] || "inglês";
@@ -650,7 +655,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "oi-tudo-bom-estudos", estudo: "ingles-matematica-completos" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "oi-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "2.2", escuta: "todas-paginas" });
 
     if (req.method === "GET" && url === "/api/ranking") {
       const ranking = Object.values(db.progress)
@@ -718,7 +723,7 @@ async function handleApi(req, res) {
     if (req.method === "POST" && url === "/api/ouvir") {
       if (!GEMINI_API_KEY) return send(res, 503, { error: "Transcrição não configurada no servidor." });
       const ip = (req.socket && req.socket.remoteAddress) || "unknown";
-      if (!chatRateOk(ip)) return send(res, 429, { error: "Muitas falas de uma vez — espera um pouquinho." });
+      if (!ouvirRateOk(ip)) return send(res, 429, { error: "Muitas falas de uma vez — espera um pouquinho." });
       const body = await readBody(req, 4e6);
       const audio = String(body.audio || "");
       const mime = String(body.mime || "audio/webm").split(";")[0];
@@ -747,7 +752,7 @@ async function handleApi(req, res) {
           const data = await r.json();
           const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
             data.candidates[0].content.parts && data.candidates[0].content.parts.map((p) => p.text || "").join("").trim();
-          return send(res, 200, { text: String(text || "").slice(0, 600) });
+          return send(res, 200, { ok: true, text: String(text || "").slice(0, 600) });
         } catch (e) { lastErr = e; }
       }
       console.error("[ouvir] transcrição falhou: " + redactKey(lastErr && lastErr.message ? lastErr.message : String(lastErr)).slice(0, 200));
