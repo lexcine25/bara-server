@@ -11,7 +11,7 @@
  * - GET  /api/me       (Bearer)                 -> 200 {user, progress}
  * - POST /api/progress (Bearer) {progress}      -> 200 {progress}
  * - GET  /api/ranking                           -> 200 {ranking:[{name,xp,level}]}
- * - POST /api/chat     {message, lang, history?, userName?, heavy?}
+ * - POST /api/chat     {message, lang, nivel?, nivelMatematica?, history?, userName?, heavy?}
  *                                              -> 200 {reply_pt, reply_lang, correction}
  *   (IA da Bara via Google Gemini, chave em GEMINI_API_KEY. Sem chave
  *    devolve 503 e o app continua no modo guiado, sem travar.)
@@ -92,7 +92,9 @@ function rateOk(map, ip, limit) {
 function chatRateOk(ip) { return rateOk(chatRate, ip, 20); }
 function ouvirRateOk(ip) { return rateOk(ouvirRate, ip, 90); }
 const LANG_NAMES = { en: "inglês", es: "espanhol", fr: "francês", it: "italiano" };
-function baraSystemPrompt(lang, userName, heavy, gender, spokenLang) {
+const NIVEIS_VALIDOS = ["basico", "medio", "avancado"];
+function validNivel(v) { return NIVEIS_VALIDOS.includes(v) ? v : null; }
+function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nivelMatematica) {
   const langName = LANG_NAMES[lang] || "inglês";
   const genderLine = gender === "female"
     ? "O usuário é mulher — trate-a sempre no feminino quando falar dela (ex.: \"menina\", \"burra\", \"esperta\", \"obrigada\")."
@@ -100,10 +102,30 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang) {
     ? "O usuário é homem — trate-o sempre no masculino quando falar dele (ex.: \"menino\", \"burro\", \"esperto\", \"obrigado\")."
     : "O usuário não informou se é homem ou mulher — evite palavras no masculino ou no feminino para se referir a ele; fale só \"você\".";
   const falouPt = spokenLang === "pt";
+  // v3.0: niveis de aprendizagem. Basico = frases simples e curtas com
+  // muito portugues de apoio; Medio = equilibrado; Avancado = mais
+  // lingua-alvo e vocabulario rico. Publico: criancas de 8+ e adultos.
+  const nivelLine = nivel === "basico"
+    ? "NÍVEL BÁSICO de " + langName + ": a pessoa está começando. Use frases bem simples e curtinhas em " + langName + " (palavras do dia a dia: saudações, família, comida, animais, cores, números) e MUITO português de apoio, explicando cada frase nova. Nada de vocabulário difícil nem frases longas."
+    : nivel === "avancado"
+    ? "NÍVEL AVANÇADO de " + langName + ": a pessoa já domina. Fale mais em " + langName + ", com vocabulário rico, expressões e idioms naturais, e frases mais completas; o português entra só para explicar o que for realmente difícil."
+    : nivel === "medio"
+    ? "NÍVEL MÉDIO de " + langName + ": frases completas do dia a dia (viagem, compras, escola/trabalho leve, ontem e amanhã), equilibrando " + langName + " e português de apoio."
+    : null;
+  const nivelMatLine = nivelMatematica === "basico"
+    ? "Na matemática a pessoa está no nível BÁSICO: contas simples com números pequenos, um passo de cada vez, linguagem bem simples."
+    : nivelMatematica === "medio"
+    ? "Na matemática a pessoa está no nível MÉDIO: frações, porcentagem simples, geometria básica e problemas do dia a dia, passo a passo."
+    : nivelMatematica === "avancado"
+    ? "Na matemática a pessoa está no nível AVANÇADO: equações, álgebra e problemas mais difíceis, com explicação completa."
+    : null;
   return [
     "Você é a Bara, uma capivara fofa que conversa como uma pessoa comum e amiga, além de professora de idiomas e matemática do aplicativo Bara.",
     "O usuário se chama " + userName + " e está praticando " + langName + ", mas a conversa livre é adicional ao estudo: converse sobre QUALQUER assunto que ele trouxer (dia dele, rádio, música, futebol, comida, família, trabalho, sentimentos, piadas, dúvidas), como gente de verdade.",
     genderLine,
+    "Público: crianças de 8 anos para cima e adultos. Linguagem gentil, clara e adequada para criança, sem infantilizar a ponto de afastar adulto. Temas do dia a dia que servem para os dois (família, comida, escola, trabalho leve, viagem, esportes, música, natureza, tecnologia simples). Nada de temas adultos (álcool, romance, negócios complexos). Elogios e correções sempre gentis.",
+    ...(nivelLine ? [nivelLine] : []),
+    ...(nivelMatLine ? [nivelMatLine] : []),
     "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
     falouPt
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
@@ -138,7 +160,7 @@ function parseGeminiText(text) {
 // O status HTTP e os primeiros 200 caracteres do corpo de erro vão para o
 // log do servidor (console.error) — nunca para a resposta ao cliente e
 // nunca com a chave — para o Alex conferir em Deployments > Logs no Railway.
-async function callGeminiOnce({ message, lang, history, userName, heavy, gender, spokenLang }, model, timeoutMs) {
+async function callGeminiOnce({ message, lang, history, userName, heavy, gender, spokenLang, nivel, nivelMatematica }, model, timeoutMs) {
   const contents = [];
   for (const h of (Array.isArray(history) ? history : []).slice(-CHAT_MAX_HISTORY)) {
     if (!h || typeof h.text !== "string") continue;
@@ -154,7 +176,7 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender,
       method: "POST",
       headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
       body: JSON.stringify({
-        system_instruction: { parts: [{ text: baraSystemPrompt(lang, userName, heavy, gender, spokenLang) }] },
+        system_instruction: { parts: [{ text: baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nivelMatematica) }] },
         contents,
         generationConfig: { temperature: 0.7, maxOutputTokens: 180, responseMimeType: "application/json" },
       }),
@@ -226,6 +248,10 @@ const DEFAULT_PROGRESS = {
   // Gênero do usuário ("male" menino / "female" menina / null ainda
   // não informado): a Bara fala com a pessoa no gênero certo.
   gender: null,
+  // v3.0: nivel escolhido por idioma + matematica (padrao Basico) e
+  // acertos por idioma+ nivel (meta de 15 para oferecer subir).
+  niveis: { en: "basico", es: "basico", fr: "basico", it: "basico", matematica: "basico" },
+  acertosNivel: {},
   askDone: 0, trapDone: 0, talkDone: 0,
   bestCombo: 0,
 };
@@ -293,6 +319,27 @@ function clampAnswered(a) {
   }
   return out;
 }
+function clampNiveis(n) {
+  const out = { en: "basico", es: "basico", fr: "basico", it: "basico", matematica: "basico" };
+  if (n && typeof n === "object") {
+    for (const k of Object.keys(out)) if (validNivel(n[k])) out[k] = n[k];
+  }
+  return out;
+}
+function clampAcertosNivel(a) {
+  const out = {};
+  if (a && typeof a === "object") {
+    for (const chave of ["en", "es", "fr", "it", "matematica"]) {
+      const src = a[chave];
+      if (!src || typeof src !== "object") continue;
+      out[chave] = {};
+      for (const nv of NIVEIS_VALIDOS) {
+        out[chave][nv] = Math.max(0, Math.min(100000, Math.floor(Number(src[nv]) || 0)));
+      }
+    }
+  }
+  return out;
+}
 function cleanProgress(p) {
   const src = { ...(p || {}) };
   // O frontend do APK usa `lang`; o da web usa `language`. Aceita os dois.
@@ -307,6 +354,8 @@ function cleanProgress(p) {
   out.swear = out.swear !== false;
   out.baraPT = out.baraPT !== false;
   out.level = out.level || null;
+  out.niveis = clampNiveis(out.niveis);
+  out.acertosNivel = clampAcertosNivel(out.acertosNivel);
   out.askAnswered = clampAnswered(out.askAnswered);
   out.trapAnswered = clampAnswered(out.trapAnswered);
   out.askDone = Math.max(0, Math.floor(Number(out.askDone) || 0));
@@ -732,7 +781,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "2.9", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "3.0", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
 
     if (req.method === "GET" && url === "/api/ranking") {
       const ranking = Object.values(db.progress).filter((p) => db.users[p.email] && statusOf(db.users[p.email]) === "approved")
@@ -940,6 +989,8 @@ async function handleApi(req, res) {
         heavy: body.heavy === true,
         gender,
         spokenLang: body.spokenLang || null,
+        nivel: validNivel(body.nivel),
+        nivelMatematica: validNivel(body.nivelMatematica),
       });
       if (result.error === "timeout") return send(res, 502, { error: "A IA da Bara demorou demais para responder — tenta de novo." });
       if (result.error === "badkey") return send(res, 502, { error: "A chave da IA não foi aceita pelo Google — precisa conferir a chave no Railway (Variables > GEMINI_API_KEY)." });
