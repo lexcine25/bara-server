@@ -745,7 +745,7 @@ async function audioVozMuse(texto, lang, rate) {
 const CORS_HEADERS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Allow-Headers": "Content-Type, Authorization, X-App-Version",
 };
 
 // ---------- HTTP ----------
@@ -781,14 +781,22 @@ function serveStatic(req, res) {
     res.writeHead(404, { ...CORS_HEADERS, "Content-Type": "text/plain; charset=utf-8" });
     return res.end("Não encontrado");
   }
-  res.writeHead(200, { ...CORS_HEADERS, "Content-Type": MIME[path.extname(file)] || "application/octet-stream" });
+  res.writeHead(200, { ...CORS_HEADERS, "Content-Type": MIME[path.extname(file)] || "application/octet-stream", ...(path.extname(file) === ".html" ? { "Cache-Control": "no-store" } : {}) });
   fs.createReadStream(file).pipe(res);
 }
 
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "3.4", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-atualizada-ola-eua-1", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "3.5", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bloqueia-versao-antiga-1", versao_minima: "3.5", antigas: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
+
+    // Bloqueio de versões antigas (pedido do Alex 2026-12-20): só a
+    // Bara nova (v3.5+) funciona. App antigo não manda X-App-Version
+    // e recebe 426 pedindo atualização. Painel /api/admin/ fica livre.
+    if (url.startsWith("/api/") && !url.startsWith("/api/admin/")) {
+      const v = parseFloat(req.headers["x-app-version"] || "0");
+      if (!(v >= 3.5)) return send(res, 426, { error: "Esta versão da Bara é antiga e foi bloqueada. Baixe a Bara nova (v3.5) no site da rádio: radiooliveira2015.com.br", update_required: true, versao_minima: "3.5", download: "https://radiooliveira2015.com.br/Bara.apk?v=3.5" });
+    }
 
     if (req.method === "GET" && url === "/api/ranking") {
       const ranking = Object.values(db.progress).filter((p) => db.users[p.email] && statusOf(db.users[p.email]) === "approved")
