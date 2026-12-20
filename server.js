@@ -788,14 +788,14 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "3.5", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bloqueia-versao-antiga-1", versao_minima: "3.5", antigas: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "3.4", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "antigas-sem-conta-bloqueadas-1", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
 
-    // Bloqueio de versões antigas (pedido do Alex 2026-12-20): só a
-    // Bara nova (v3.5+) funciona. App antigo não manda X-App-Version
-    // e recebe 426 pedindo atualização. Painel /api/admin/ fica livre.
-    if (url.startsWith("/api/") && !url.startsWith("/api/admin/")) {
-      const v = parseFloat(req.headers["x-app-version"] || "0");
-      if (!(v >= 3.5)) return send(res, 426, { error: "Esta versão da Bara é antiga e foi bloqueada. Baixe a Bara nova (v3.5) no site da rádio: radiooliveira2015.com.br", update_required: true, versao_minima: "3.5", download: "https://radiooliveira2015.com.br/Bara.apk?v=3.5" });
+    // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
+    // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
+    // da conta liberada. Sem conta liberada, conversa/voz/ouvir
+    // param — versão antiga aberta sem conta não usa a Bara.
+    if (url === "/api/chat" || url === "/api/voz" || url === "/api/ouvir") {
+      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=3.4", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=3.4" });
     }
 
     if (req.method === "GET" && url === "/api/ranking") {
