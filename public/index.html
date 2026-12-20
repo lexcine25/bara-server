@@ -11,7 +11,7 @@ html,body{height:100%}
 body{background:radial-gradient(120% 70% at 50% -10%,#14624a 0%,rgba(20,98,74,0) 55%),radial-gradient(90% 55% at 110% 110%,#0e5138 0%,rgba(14,81,56,0) 60%),linear-gradient(180deg,#07271d,#0b3d2e 60%,#06231a);background-attachment:fixed;color:var(--ink);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;min-height:100vh}
 button{font-family:inherit;cursor:pointer;border:0}
 input,select{font-family:inherit}
-.screen{display:none;min-height:100vh;padding:24px 16px 90px;max-width:560px;margin:0 auto}
+.screen{display:none;min-height:100vh;padding:24px 16px 158px;max-width:560px;margin:0 auto}
 .screen.on{display:block}
 h1{font-size:26px}
 h2{font-size:20px;margin:14px 0 8px}
@@ -216,6 +216,18 @@ body.tv #authScreen .bara-img{width:auto;height:min(46vh,420px)}
 .bara-wrap,.bara-img:not(.speaking){animation:none!important;transform:none!important;transition:none!important}
 .bara-img.speaking{transition:none!important}
 @media (prefers-reduced-motion:reduce){.bara-img,.bara-img.speaking{animation:none}}
+/* Escuta em todas as paginas: barra fixa, visivel e pausavel. */
+.ambient-bar{transition:transform .25s ease,opacity .25s ease;position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:80;max-width:536px;margin:0 auto;display:flex;gap:11px;align-items:center;background:rgba(4,32,24,.96);border:1.5px solid rgba(46,229,157,.55);border-radius:20px;padding:10px 12px;box-shadow:0 16px 38px rgba(0,0,0,.48);backdrop-filter:blur(12px)}
+.ambient-btn{width:58px;height:58px;min-width:58px;border-radius:50%;background:var(--accent);font-size:28px;box-shadow:0 0 0 5px #0f4a38}
+.ambient-btn.listening{background:var(--danger);animation:pulse 1.2s infinite}
+.ambient-btn.paused{background:#31584a;color:#fff;box-shadow:0 0 0 5px #0a2e23}
+.ambient-copy{min-width:0;flex:1}
+.ambient-title{font-weight:900;font-size:15px;line-height:1.25}
+.ambient-sub{font-size:13px;color:var(--mut);line-height:1.35;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+body.tv .ambient-bar{max-width:920px;bottom:24px;padding:14px 18px}
+body.tv .ambient-btn{width:76px;height:76px;min-width:76px;font-size:36px}
+body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
+.ambient-bar.keyboard{transform:translateY(calc(100% + 28px));opacity:0;pointer-events:none}
 </style>
 </head>
 <body>
@@ -372,10 +384,18 @@ body.tv #authScreen .bara-img{width:auto;height:min(46vh,420px)}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">🎙️ Voz da Muse na Bara • conversa livre como pessoa • v2.1 build voz-muse-2-mic-web-saudacao-estudo-voz</p>
+    <p class="note">🎙️ Voz da Muse na Bara • conversa livre como pessoa • v2.2 build escuta-todas-paginas-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
+</div>
+
+<div class="ambient-bar" id="ambientBar" aria-live="polite">
+  <button class="ambient-btn paused" id="ambientBtn" type="button" aria-label="Ativar ou pausar a escuta da Bara em todas as páginas">🎤</button>
+  <div class="ambient-copy">
+    <div class="ambient-title" id="ambientTitle">🎤 Bara ouvindo em todas as páginas</div>
+    <div class="ambient-sub" id="ambientSub">Toque no microfone uma vez e permita — depois é só falar comigo em qualquer tela.</div>
+  </div>
 </div>
 
 <script>
@@ -782,7 +802,7 @@ function hashPass(p){ var h=5381; for(var i=0;i<p.length;i++){ h=((h<<5)+h+p.cha
 function levelOf(xp){ return Math.floor(xp/100)+1; }
 
 /* ---------- telas ---------- */
-function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); }); $(id).classList.add('on'); window.scrollTo(0,0);
+function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); }); $(id).classList.add('on'); S.currentScreen=id; window.scrollTo(0,0); if(typeof ambientSyncSoon==='function') ambientSyncSoon(350);
   /* v1.5 — TV/controle remoto: ao trocar de tela, o foco vai para o
      primeiro botão (ou para o campo de resposta no palco), para as
      setas do controle já funcionarem sem tocar na tela. No palco o
@@ -848,13 +868,13 @@ function ttsSpeak(text, lang, rate){
   if(!text || !String(text).trim()) return Promise.resolve();
   return new Promise(function(resolve){
     var myId='bara-'+(++ttsSeq)+'-'+Date.now();
-    S.ttsBusy = true; S.ttsActiveId = myId; /* boca ainda fechada: a voz nao comecou */
+    S.ttsBusy = true; S.ttsActiveId = myId; if(typeof ambientStopRecognition==='function') ambientStopRecognition(false); /* boca ainda fechada: a voz nao comecou */
     var done=false, timer=null;
     var finish=function(id){
       if(id && id!==myId) return; /* fim de uma frase antiga nao fecha a atual */
       if(done) return; done=true;
       if(S.ttsActiveId===myId){ S.ttsActiveId=null; S.ttsBusy=false; }
-      setSpeaking(false); if(timer) clearTimeout(timer); resolve();
+      setSpeaking(false); if(timer) clearTimeout(timer); if(typeof ambientSyncSoon==='function') ambientSyncSoon(700); resolve();
     };
     window.__baraTtsDone = finish;
     var started=false;
@@ -918,6 +938,7 @@ function stopBaraSpeech(){
   try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){}
   S.ttsBusy=false; S.ttsActiveId=null; setSpeaking(false);
   if(window.__baraTtsDone) window.__baraTtsDone();
+  if(typeof ambientSyncSoon==='function') ambientSyncSoon(700);
 }
 /* Registra a última fala da Bara para o filtro anti-eco: quem fala por
    speakParts direto (resultado/correção da matemática) precisa chamar
@@ -1218,6 +1239,7 @@ function stopMic(opts){
   try{ if(window.AndroidSpeech) AndroidSpeech.stopListening(); }catch(e){}
   try{ if(S.webRec) S.webRec.stop(); }catch(e){}
   pararGravacaoWeb();
+  if(typeof ambientSyncSoon==='function') ambientSyncSoon(700);
 }
 
 /* ---------- microfone WEB por gravação (correção 2026-12-19) ----------
@@ -1305,6 +1327,7 @@ function ouvirGravandoWeb(t){
 
 function openMic(){
   if(!S.waiting || !S.mode) return;
+  if(typeof ambientStopRecognition==='function') ambientStopRecognition(true);
   /* Aula de matemática é só a Bara ensinando: microfone NUNCA abre nela
      (nem por temporizador atrasado, nem por toque) — senão ela ouve a
      própria voz ecoando e a tela fica em "Ouvindo..." no meio da aula. */
@@ -1394,6 +1417,7 @@ function openMic(){
   }
 }
 window.__onNativeSpeechPartial = function(txt){
+  if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientNativePartial(txt); return; }
   /* v1.4: a transcrição parcial aparece na tela E fica guardada no turno
      (t.lastPartial). Antes ela só aparecia na tela e nunca era conferida —
      era o bug das capturas da v1.3: a parcial "gato" estava na tela, o
@@ -1404,6 +1428,7 @@ window.__onNativeSpeechPartial = function(txt){
   handlePartial(t, txt); /* v2.1 corrigida: eco filtrado, teto de 3,5 s, confirmação rápida */
 };
 window.__onNativeSpeechResult = function(txt, alts){
+  if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientNativeResult(txt); return; }
   if(S.micTest){ micTestHeard(txt, true); return; }
   diagSet('heard', (txt||'') + (alts ? '  (outras: '+alts+')' : ''));
   diagLog('resultado final: "'+(txt||'')+'"');
@@ -1425,6 +1450,7 @@ function judgePartialOrNotUnderstood(t){
   return true;
 }
 window.__onNativeSpeechEnd = function(){
+  if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientNativeEnd(); return; }
   var t=S.turn; if(!t || t.delivered) return;
   if(!t.lastPartial){
     /* Terminou uma fala que era so eco (ou silencio): nao ha resposta
@@ -1467,6 +1493,7 @@ window.__onNativeSpeechEnd = function(){
 /* v1.2 — sinais do reconhecedor nativo para o diagnóstico: pronto para
    ouvir, começou a ouvir a voz, e o nível do som (RMS) chegando. */
 window.__onNativeSpeechState = function(st){
+  if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ if(st==='began') ambientSetUI('hearing','Estou te ouvindo... pode falar!'); return; }
   if(st==='ready'){ diagSet('state', 'reconhecedor pronto'); diagLog('reconhecedor pronto'); }
   else if(st==='began'){
     /* v1.4 — "começou a ouvir sua voz" significa que SOM CHEGOU: marca
@@ -1479,6 +1506,7 @@ window.__onNativeSpeechState = function(st){
   }
 };
 window.__onNativeSpeechRms = function(rms){
+  if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native') return;
   var r=parseFloat(rms)||0;
   var lvl = r<=-20 ? 0 : (r>=-5 ? 1 : 0.5);
   var txt = r<=-20 ? 'silêncio' : (r>=-5 ? 'alto' : 'baixo');
@@ -1488,12 +1516,13 @@ window.__onNativeSpeechRms = function(rms){
   if(t && !t.delivered && r>-12){ t.spoke=true; armWatchdog(t); }
 };
 window.__onNativeSpeechError = function(reason){
+  if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientNativeError(reason||'error'); return; }
   if(S.micTest){ micTestError(reason||'error'); return; }
   diagSet('error', (reason||'error')+' — '+(ERR_PT[reason]||ERR_PT.error));
   diagLog('erro do reconhecedor: '+(reason||'error'));
   handleSpeechError(reason||'error');
 };
-window.__onMicPermissionDenied = function(){ $('stageStatus').textContent='Microfone bloqueado — digite sua resposta abaixo.'; };
+window.__onMicPermissionDenied = function(){ if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientPermissionDenied(); return; } $('stageStatus').textContent='Microfone bloqueado — digite sua resposta abaixo.'; };
 
 function similar(a,b){
   a=norm(a); b=norm(b);
@@ -1749,6 +1778,7 @@ function micTestStop(){
 }
 function startMicTest(){
   if(S.micTest) return;
+  if(typeof ambientStopRecognition==='function') ambientStopRecognition(true);
   if(S.mode && S.waiting) stopMic(); /* pausa o turno atual do modo */
   S.micTest=true;
   S.micTestHeardAny=false; S.micTestLast=''; /* v1.4: zera o "ouviu algo" do teste */
@@ -1912,6 +1942,7 @@ function updateScore(){
   $('stageProg').style.width = S.items.length ? Math.round((S.idx/S.items.length)*100)+'%' : '0%';
 }
 function startMode(mode){
+  if(typeof ambientNoteModeStart==='function') ambientNoteModeStart();
   /* v2.0 — Matemática com a Bara: tela própria com níveis, assuntos e progresso. */
   if(mode==='math'){ showMathHome(); return; }
   S.mode=mode; S.idx=0; S.ok=0; S.err=0; S.xpRound=0; S.streak=0; S.waiting=true;
@@ -1954,7 +1985,7 @@ function endRound(){
   $('stageBubble').textContent = msg;
   $('stageStatus').textContent='Rodada completa! 🎉';
   addXp(0);
-  speakParts([[msg,'pt-BR']]).then(function(){ $('stageHint').textContent='Toque em Sair para voltar ao início.'; });
+  speakParts([[msg,'pt-BR']]).then(function(){ $('stageHint').textContent='Rodada completa — pode falar comigo ou tocar em Sair.'; if(typeof ambientSyncSoon==='function') ambientSyncSoon(500); });
 }
 function nextTurn(){
   if(S.idx>=S.items.length){ endRound(); return; }
@@ -3068,7 +3099,7 @@ function mathSpeakLesson(topicId){
     if(S.mode!=='math' || S.mathSub!=='lesson' || S.mathTopic!==topicId) return;
     if((S.speechGen||0)!==gen) return;
     $('stageStatus').textContent='✅ Aula pronta!';
-    $('stageHint').textContent='Toque em ▶️ Treinar para praticar, 🔊 Ouvir de novo para repetir a aula, ou ✕ Sair para voltar.';
+    $('stageHint').textContent='Aula pronta — pode falar comigo, tocar em ▶️ Treinar, 🔊 Ouvir de novo ou ✕ Sair.'; if(typeof ambientSyncSoon==='function') ambientSyncSoon(500);
   });
 }
 
@@ -3258,7 +3289,7 @@ function mathEndTrain(){
   $('stageStatus').textContent='Treino completo! 🎉';
   $('stageHint').textContent='Toque em Sair para voltar à matemática.';
   noteBaraSpeech(msg);
-  speakParts([[msg,'pt-BR']]);
+  speakParts([[msg,'pt-BR']]).then(function(){ if(typeof ambientSyncSoon==='function') ambientSyncSoon(500); });
 }
 
 /* ---------- tela inicial da matemática ---------- */
@@ -3415,13 +3446,568 @@ document.querySelectorAll('[data-gender-set]').forEach(function(b){
   refreshOfflineDiag(); /* v1.3: mostra no diagnóstico que o reconhecimento prefere offline */
   var last=null;
   try{ last=localStorage.getItem('bara_last'); }catch(e){}
-  if(last && ACCOUNTS[last]){ S.user=ACCOUNTS[last]; refreshHome(); show('homeScreen'); $('homeBubble').innerHTML='Oi! Tudo bom? Como estão os estudos hoje?<small>Toca no botão para eu falar com você e te ouvir.</small><br><button class="btn" id="greetBtn" type="button" style="margin-top:10px">👋 Falar com a Bara</button>'; var gb=$('greetBtn'); if(gb) gb.onclick=function(){ startMode('free'); }; }
+  if(last && ACCOUNTS[last]){ S.user=ACCOUNTS[last]; refreshHome(); show('homeScreen'); $('homeBubble').innerHTML='Oi! Tudo bom? Como estão os estudos hoje?<small>Estou te ouvindo aqui mesmo — pode falar comigo ou pedir um estudo.</small><br><button class="btn" id="greetBtn" type="button" style="margin-top:10px">👋 Falar com a Bara</button>'; var gb=$('greetBtn'); if(gb) gb.onclick=function(){ startMode('free'); }; }
 })();
 window.addEventListener('beforeunload', function(){ if(S.user){ try{ localStorage.setItem('bara_last', S.user.email); }catch(e){} } });
 
 /* v1.5 — TV/Fire Stick: aplica o modo sem-microfone (ou com) agora que
    o diagnóstico e todos os elementos já existem. */
 applyNoMicUI();
+
+
+/* ---------- v2.2: Bara ouvindo em TODAS as páginas ----------
+   Comportamento pedido pelo Alex: como uma pessoa normal/Muse. A barra
+   fixa mostra se ela está ouvindo, pensando, falando ou pausada. Nas
+   telas de estudo/conversa, quem manda é o microfone do modo (para não
+   ouvir a própria voz nem duplicar reconhecedores); ao sair, terminar
+   a rodada/aula/treino ou trocar de tela, a escuta global volta sozinha.
+   No site usa gravação + transcrição no servidor; no APK usa o
+   reconhecedor nativo. Silêncio não vira erro falado: só recomeça o ciclo. */
+var Ambient = {
+  enabled:false, paused:false, active:false, busy:false, busySince:0,
+  route:'', seq:0, syncTimer:null, restartTimer:null, watchdogTimer:null,
+  partial:'', partialTimer:null, endTimer:null, failures:0,
+  permissionDenied:false, nativeOffline:false, lastReply:'', lastReplyAt:0,
+  stream:null, audioCtx:null, analyser:null, recorder:null, chunks:[],
+  vadTimer:null, sr:null, heardText:''
+};
+function ambientPrefGet(){ try{ return localStorage.getItem('bara_escuta_todas_paginas') || ''; }catch(e){ return ''; } }
+function ambientPrefSet(v){ try{ localStorage.setItem('bara_escuta_todas_paginas', v); }catch(e){} }
+function ambientCurrentScreen(){
+  var el=document.querySelector('.screen.on');
+  return el ? el.id : (S.currentScreen || 'authScreen');
+}
+function ambientModeOwnsMic(){
+  return ambientCurrentScreen()==='stageScreen' && !!S.mode && !!S.waiting;
+}
+function ambientSetUI(state, sub){
+  var btn=$('ambientBtn'), title=$('ambientTitle'), subEl=$('ambientSub');
+  if(!btn || !title || !subEl) return;
+  btn.className='ambient-btn' + ((state==='listening'||state==='hearing') ? ' listening' : (state==='off'||state==='paused'||state==='error' ? ' paused' : ''));
+  var titles={
+    off:'🎤 Toque para a Bara ouvir em todas as páginas',
+    listening:'🎤 Bara ouvindo — pode falar comigo',
+    hearing:'🎤 Estou te ouvindo...',
+    thinking:'💭 Bara pensando...',
+    speaking:'🔊 Bara falando...',
+    mode:'🎤 Bara ouvindo aqui no estudo/conversa',
+    paused:'⏸️ Escuta pausada — toque para voltar',
+    error:'🎤 Toque para tentar ouvir de novo'
+  };
+  title.textContent=titles[state] || titles.listening;
+  if(sub) subEl.textContent=sub;
+  btn.setAttribute('aria-label', title.textContent + '. Toque para pausar ou retomar.');
+}
+function ambientCanListen(){
+  return Ambient.enabled && !Ambient.paused && !Ambient.busy && !document.hidden &&
+    !S.ttsBusy && !S.micTest && !ambientModeOwnsMic() && speechAvailable();
+}
+function ambientSyncSoon(delay){
+  if(typeof Ambient==='undefined') return;
+  if(Ambient.syncTimer) clearTimeout(Ambient.syncTimer);
+  Ambient.syncTimer=setTimeout(function(){ Ambient.syncTimer=null; ambientSync(); }, delay==null?500:delay);
+}
+function ambientSync(){
+  if(!Ambient.enabled){ ambientStopRecognition(true); ambientSetUI('off','Toque no microfone uma vez e permita — depois é só falar comigo em qualquer tela.'); return; }
+  if(Ambient.paused){ ambientStopRecognition(true); ambientSetUI(Ambient.permissionDenied?'error':'paused', Ambient.permissionDenied?'Microfone bloqueado: permita nas permissões do navegador/app e toque aqui.':'Toque no microfone para a Bara voltar a ouvir em todas as páginas.'); return; }
+  if(!speechAvailable()){ ambientStopRecognition(true); ambientSetUI('error','Este aparelho/navegador não liberou microfone para a Bara.'); return; }
+  if(ambientModeOwnsMic()){ ambientStopRecognition(true); ambientSetUI('mode','Responda falando — quando sair daqui, continuo ouvindo nas outras telas.'); return; }
+  if(Ambient.busy || S.ttsBusy){ ambientStopRecognition(false); ambientSetUI(S.ttsBusy?'speaking':'thinking', Ambient.heardText ? 'Você disse: “'+Ambient.heardText+'”' : 'Só um instante...'); return; }
+  if(document.hidden){ ambientStopRecognition(true); return; }
+  if(!Ambient.active) ambientStart();
+  else ambientSetUI('listening','Fale comigo nesta tela ou peça: “monta um estudo de inglês”.');
+}
+function ambientEnable(){
+  Ambient.enabled=true; Ambient.paused=false; Ambient.permissionDenied=false; Ambient.failures=0;
+  ambientPrefSet('on'); if(typeof warmUpBaraServer==='function') warmUpBaraServer();
+  ambientSetUI('listening','Ligando o microfone...');
+  ambientSync();
+}
+function ambientPause(){
+  Ambient.paused=true; ambientPrefSet('paused'); ambientStopRecognition(true);
+  ambientSetUI('paused','Toque no microfone para a Bara voltar a ouvir em todas as páginas.');
+}
+function ambientNoteModeStart(){
+  /* Entrar num modo é um toque do usuário: libera a escuta global para
+     quando ele sair, sem desfazer uma pausa que ele mesmo pediu. */
+  if(ambientPrefGet()==='paused'){ Ambient.enabled=true; Ambient.paused=true; }
+  else { Ambient.enabled=true; Ambient.paused=false; ambientPrefSet('on'); }
+  ambientStopRecognition(true);
+}
+function ambientStopRecognition(releaseStream){
+  Ambient.seq++;
+  Ambient.active=false; Ambient.route=''; Ambient.partial='';
+  if(Ambient.partialTimer){ clearTimeout(Ambient.partialTimer); Ambient.partialTimer=null; }
+  if(Ambient.endTimer){ clearTimeout(Ambient.endTimer); Ambient.endTimer=null; }
+  if(Ambient.restartTimer){ clearTimeout(Ambient.restartTimer); Ambient.restartTimer=null; }
+  if(Ambient.watchdogTimer){ clearTimeout(Ambient.watchdogTimer); Ambient.watchdogTimer=null; }
+  if(Ambient.vadTimer){ clearInterval(Ambient.vadTimer); Ambient.vadTimer=null; }
+  try{ if(window.AndroidSpeech && AndroidSpeech.stopListening) AndroidSpeech.stopListening(); }catch(e){}
+  try{ if(Ambient.sr) Ambient.sr.stop(); }catch(e){}
+  Ambient.sr=null;
+  if(Ambient.recorder){
+    var rec=Ambient.recorder; Ambient.recorder=null;
+    rec.ondataavailable=null; rec.onstop=null; rec.onerror=null;
+    try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
+  }
+  Ambient.chunks=[];
+  if(releaseStream && Ambient.stream){
+    try{ Ambient.stream.getTracks().forEach(function(t){ t.stop(); }); }catch(e){}
+    Ambient.stream=null;
+  }
+}
+function ambientRestart(delay){
+  if(Ambient.restartTimer) clearTimeout(Ambient.restartTimer);
+  Ambient.restartTimer=setTimeout(function(){
+    Ambient.restartTimer=null;
+    if(ambientCanListen() && !Ambient.active) ambientStart();
+    else ambientSync();
+  }, delay==null?600:delay);
+}
+function ambientStart(){
+  if(!ambientCanListen() || Ambient.active) return;
+  Ambient.active=true; Ambient.partial='';
+  var seq=++Ambient.seq;
+  ambientSetUI('listening','Fale comigo nesta tela ou peça: “monta um estudo de inglês”.');
+  Ambient.watchdogTimer=setTimeout(function(){
+    if(seq!==Ambient.seq || !Ambient.active) return;
+    /* Reconhecedor preso sem resultado: reinicia limpo, sem travar. */
+    ambientStopRecognition(false); ambientRestart(500);
+  }, 40000);
+  if(window.AndroidSpeech && AndroidSpeech.startListeningMode){
+    Ambient.route='native';
+    try{
+      if(AndroidSpeech.setFastAnswer) AndroidSpeech.setFastAnswer(false);
+      AndroidSpeech.startListeningMode('pt-BR,'+LANGS[S.lang].rec, Ambient.nativeOffline);
+      return;
+    }catch(e){ Ambient.route=''; }
+  }
+  if(webRecordAvailable()){ Ambient.route='record'; ambientStartRecording(seq); return; }
+  if(SR){ Ambient.route='sr'; ambientStartSR(seq); return; }
+  Ambient.active=false;
+  ambientSetUI('error','Este navegador não liberou microfone. Abra no Chrome ou toque para tentar de novo.');
+}
+function ambientRecognitionFailed(reason){
+  var wasActive=Ambient.active;
+  ambientStopRecognition(false);
+  if(!Ambient.enabled || Ambient.paused || Ambient.busy || ambientModeOwnsMic()){ ambientSyncSoon(500); return; }
+  if(reason==='permission' || reason==='not-allowed' || reason==='service-not-allowed'){ ambientPermissionDenied(); return; }
+  if(reason==='unavailable'){
+    Ambient.paused=true; ambientPrefSet('paused');
+    ambientSetUI('error','Reconhecimento de voz indisponível neste aparelho — toque para tentar de novo.');
+    return;
+  }
+  Ambient.failures++;
+  if(reason==='network' || reason==='server' || reason==='network-timeout'){
+    Ambient.nativeOffline=!Ambient.nativeOffline;
+    ambientSetUI('error','A internet falhou no microfone — tentando de outro jeito...');
+  } else if(reason==='audio' || reason==='audio-capture' || reason==='busy'){
+    ambientSetUI('error','O microfone está ocupado — tentando de novo...');
+  } else if(wasActive && Ambient.failures>=4){
+    ambientSetUI('error','Não consegui ouvir agora — tentando de novo sem travar...');
+  }
+  ambientRestart(Math.min(8000, 700 + Ambient.failures*900));
+}
+function ambientPermissionDenied(){
+  Ambient.permissionDenied=true; Ambient.paused=true; ambientPrefSet('paused');
+  ambientStopRecognition(true);
+  ambientSetUI('error','Microfone bloqueado: permita nas permissões do navegador/app e toque aqui.');
+}
+/* ----- APK: reconhecedor nativo ----- */
+function ambientNativePartial(txt){
+  txt=String(txt||'').trim(); if(!txt) return;
+  Ambient.partial=txt; Ambient.failures=0;
+  ambientSetUI('hearing','Você está dizendo: “'+txt+'”');
+  if(Ambient.partialTimer) clearTimeout(Ambient.partialTimer);
+  Ambient.partialTimer=setTimeout(function(){
+    if(Ambient.active && Ambient.route==='native' && Ambient.partial) ambientDeliver(Ambient.partial);
+  }, 2600);
+}
+function ambientNativeResult(txt){
+  txt=String(txt||'').trim() || Ambient.partial;
+  if(txt) ambientDeliver(txt);
+  else { ambientStopRecognition(false); ambientRestart(500); }
+}
+function ambientNativeEnd(){
+  if(Ambient.endTimer) clearTimeout(Ambient.endTimer);
+  Ambient.endTimer=setTimeout(function(){
+    if(!Ambient.active || Ambient.route!=='native') return;
+    if(Ambient.partial) ambientDeliver(Ambient.partial);
+    else { ambientStopRecognition(false); ambientRestart(500); }
+  }, 700);
+}
+function ambientNativeError(reason){
+  if(Ambient.partial && (reason==='nomatch' || reason==='timeout' || reason==='cancelled' || reason==='client')){
+    ambientDeliver(Ambient.partial); return;
+  }
+  if(reason==='nomatch' || reason==='timeout' || reason==='cancelled' || reason==='speech-timeout'){
+    ambientStopRecognition(false); ambientRestart(500); return;
+  }
+  ambientRecognitionFailed(reason);
+}
+/* ----- Site: gravação com detecção de voz + transcrição ----- */
+function ambientEnsureStream(){
+  if(Ambient.stream && Ambient.stream.active) return Promise.resolve(Ambient.stream);
+  return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}})
+    .then(function(stream){ Ambient.stream=stream; return stream; });
+}
+function ambientStartRecording(seq){
+  ambientEnsureStream().then(function(stream){
+    if(seq!==Ambient.seq || !Ambient.active || Ambient.route!=='record') return;
+    var AC=window.AudioContext || window.webkitAudioContext;
+    if(!Ambient.audioCtx && AC) Ambient.audioCtx=new AC();
+    if(Ambient.audioCtx && Ambient.audioCtx.state==='suspended') Ambient.audioCtx.resume();
+    if(Ambient.audioCtx && !Ambient.analyser){
+      var src=Ambient.audioCtx.createMediaStreamSource(stream);
+      Ambient.analyser=Ambient.audioCtx.createAnalyser();
+      Ambient.analyser.fftSize=512;
+      src.connect(Ambient.analyser);
+    }
+    var mime='';
+    try{
+      if(window.MediaRecorder && MediaRecorder.isTypeSupported){
+        if(MediaRecorder.isTypeSupported('audio/webm;codecs=opus')) mime='audio/webm;codecs=opus';
+        else if(MediaRecorder.isTypeSupported('audio/mp4')) mime='audio/mp4';
+        else if(MediaRecorder.isTypeSupported('audio/ogg;codecs=opus')) mime='audio/ogg;codecs=opus';
+      }
+    }catch(e){}
+    var rec;
+    try{ rec=mime ? new MediaRecorder(stream,{mimeType:mime}) : new MediaRecorder(stream); }
+    catch(e){ ambientRecognitionFailed('audio-capture'); return; }
+    Ambient.recorder=rec; Ambient.chunks=[];
+    var startedAt=Date.now(), spokeAt=0, lastLoud=0, loudFrames=0, finished=false;
+    var data=Ambient.analyser ? new Uint8Array(Ambient.analyser.fftSize) : null;
+    function finish(send){
+      if(finished) return; finished=true;
+      if(Ambient.vadTimer){ clearInterval(Ambient.vadTimer); Ambient.vadTimer=null; }
+      rec.onstop=function(){
+        if(Ambient.recorder===rec) Ambient.recorder=null;
+        var blob=null;
+        try{ blob=new Blob(Ambient.chunks,{type:rec.mimeType||mime||'audio/webm'}); }catch(e){}
+        Ambient.chunks=[];
+        if(seq!==Ambient.seq || Ambient.busy || Ambient.paused || ambientModeOwnsMic()) return;
+        if(send && blob && blob.size>1200) ambientTranscribe(blob, seq);
+        else { ambientStopRecognition(false); ambientRestart(350); }
+      };
+      try{ if(rec.state!=='inactive') rec.stop(); else rec.onstop(); }
+      catch(e){ ambientStopRecognition(false); ambientRestart(800); }
+    }
+    rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) Ambient.chunks.push(ev.data); };
+    rec.onerror=function(){ if(!finished){ finished=true; ambientRecognitionFailed('audio-capture'); } };
+    try{ rec.start(250); }catch(e){ ambientRecognitionFailed('audio-capture'); return; }
+    Ambient.vadTimer=setInterval(function(){
+      if(seq!==Ambient.seq || !Ambient.active || Ambient.busy || Ambient.paused || ambientModeOwnsMic() || S.ttsBusy){
+        finish(false); return;
+      }
+      var now=Date.now(), level=0;
+      if(Ambient.analyser && data){
+        Ambient.analyser.getByteTimeDomainData(data);
+        var sum=0;
+        for(var i=0;i<data.length;i++){ var v=(data[i]-128)/128; sum+=v*v; }
+        level=Math.sqrt(sum/data.length);
+      }
+      if(level>0.028){
+        loudFrames++; lastLoud=now;
+        if(loudFrames>=2 && !spokeAt){ spokeAt=now; ambientSetUI('hearing','Estou te ouvindo... pode falar!'); }
+      }
+      if(spokeAt && now-lastLoud>1500 && now-startedAt>900) finish(true);
+      else if(!spokeAt && now-startedAt>18000) finish(false);
+      else if(now-startedAt>30000) finish(!!spokeAt);
+    }, 100);
+  }).catch(function(err){
+    var name=(err && err.name) || '';
+    if(name==='NotAllowedError' || name==='SecurityError') ambientPermissionDenied();
+    else ambientRecognitionFailed(name==='NotFoundError' ? 'audio-capture' : 'audio');
+  });
+}
+function ambientTranscribe(blob, seq){
+  Ambient.active=false; Ambient.route=''; Ambient.busy=true; Ambient.busySince=Date.now();
+  ambientSetUI('thinking','Ouvi você — transcrevendo...');
+  var reader=new FileReader();
+  reader.onerror=function(){ Ambient.busy=false; ambientSetUI('error','Não consegui ler o áudio — pode falar de novo.'); ambientRestart(1200); };
+  reader.onload=function(){
+    var b64=String(reader.result||'').split(',')[1]||'';
+    var ctrl=(window.AbortController ? new AbortController() : null);
+    var timer=ctrl ? setTimeout(function(){ try{ctrl.abort();}catch(e){} }, 20000) : null;
+    fetch(BARA_API+'/api/ouvir',{method:'POST',headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({audio:b64,mime:blob.type||'audio/webm'}),signal:ctrl?ctrl.signal:undefined})
+    .then(function(r){ if(timer) clearTimeout(timer); return r.json().catch(function(){ return {ok:false}; }); })
+    .then(function(j){
+      Ambient.busy=false;
+      var text=j ? String(j.text||'').trim() : '';
+      if(Ambient.paused || !Ambient.enabled || ambientModeOwnsMic()){ ambientSyncSoon(400); return; }
+      if(text){ Ambient.failures=0; ambientDeliver(text); }
+      else {
+        Ambient.failures++;
+        ambientSetUI('error', navigator.onLine===false ? 'Sem internet para transcrever — volto a ouvir quando ela voltar.' : 'Não entendi esse áudio — pode falar de novo.');
+        ambientRestart(Math.min(6000, 1000+Ambient.failures*800));
+      }
+    })
+    .catch(function(){
+      if(timer) clearTimeout(timer);
+      Ambient.busy=false; Ambient.failures++;
+      ambientSetUI('error', navigator.onLine===false ? 'Sem internet agora — continuo tentando sem travar.' : 'A transcrição falhou — pode falar de novo.');
+      ambientRestart(Math.min(8000, 1200+Ambient.failures*1000));
+    });
+  };
+  reader.readAsDataURL(blob);
+}
+/* ----- Site sem gravação: SpeechRecognition ----- */
+function ambientStartSR(seq){
+  var rec;
+  try{ rec=new SR(); }catch(e){ ambientRecognitionFailed('audio-capture'); return; }
+  Ambient.sr=rec; rec.lang='pt-BR'; rec.interimResults=true; rec.maxAlternatives=3;
+  try{ rec.continuous=false; }catch(e){}
+  rec.onresult=function(ev){
+    if(seq!==Ambient.seq) return;
+    var txt='';
+    for(var i=ev.resultIndex;i<ev.results.length;i++) txt+=ev.results[i][0].transcript;
+    txt=txt.trim();
+    if(txt){ Ambient.partial=txt; ambientSetUI('hearing','Você está dizendo: “'+txt+'”'); }
+    var last=ev.results[ev.results.length-1];
+    if(last && last.isFinal && txt) ambientDeliver(txt);
+  };
+  rec.onerror=function(ev){
+    if(seq!==Ambient.seq) return;
+    var err=(ev && ev.error) || 'error';
+    if(Ambient.partial && (err==='no-speech' || err==='aborted')){ ambientDeliver(Ambient.partial); return; }
+    if(err==='no-speech' || err==='aborted'){ ambientStopRecognition(false); ambientRestart(500); return; }
+    if((err==='not-allowed' || err==='service-not-allowed') && webRecordAvailable()){
+      ambientStopRecognition(false); Ambient.active=true; Ambient.route='record'; ambientStartRecording(++Ambient.seq); return;
+    }
+    ambientRecognitionFailed(err);
+  };
+  rec.onend=function(){
+    if(seq!==Ambient.seq || !Ambient.active || Ambient.route!=='sr') return;
+    if(Ambient.partial) ambientDeliver(Ambient.partial);
+    else { ambientStopRecognition(false); ambientRestart(500); }
+  };
+  try{ rec.start(); }catch(e){ ambientRecognitionFailed('busy'); }
+}
+/* ----- Entender e responder ----- */
+function ambientEcho(text){
+  if(!Ambient.lastReply || Date.now()-Ambient.lastReplyAt>4500) return false;
+  var a=norm(text), b=norm(Ambient.lastReply);
+  if(!a || !b) return false;
+  return a===b || (a.length>12 && b.indexOf(a)>=0) || (b.length>12 && a.indexOf(b)>=0);
+}
+function ambientDeliver(text){
+  text=String(text||'').trim();
+  if(!text || Ambient.busy){ if(!Ambient.busy) ambientRestart(400); return; }
+  if(ambientEcho(text)){ ambientStopRecognition(false); ambientRestart(700); return; }
+  Ambient.heardText=text; Ambient.failures=0;
+  ambientStopRecognition(false);
+  Ambient.busy=true; Ambient.busySince=Date.now();
+  ambientSetUI('thinking','Você disse: “'+text+'”');
+  ambientHandle(text).then(function(){
+    Ambient.busy=false; Ambient.heardText='';
+    ambientSyncSoon(700);
+  }).catch(function(){
+    Ambient.busy=false; Ambient.heardText='';
+    ambientSetUI('error','Deu um probleminha aqui — já voltei a te ouvir.');
+    ambientSyncSoon(900);
+  });
+}
+function ambientSpeak(parts, written){
+  var text=parts.map(function(p){ return p[0]; }).join(' ');
+  Ambient.lastReply=text; Ambient.lastReplyAt=Date.now();
+  noteBaraSpeech(text);
+  ambientSetUI('speaking', written || text);
+  var homeBubble=$('homeBubble');
+  if(ambientCurrentScreen()==='homeScreen' && homeBubble) homeBubble.textContent=written || text;
+  return speakParts(parts).then(function(){
+    Ambient.lastReplyAt=Date.now();
+    return true;
+  });
+}
+function ambientSayPt(text){
+  return ambientSpeak([[text,'pt-BR']], text);
+}
+function ambientSetAuthMode(reg){
+  regMode=!!reg;
+  $('authTitle').textContent=regMode?'Criar conta':'Entrar';
+  $('authSwitch').textContent=regMode?'Já tenho conta':'Criar conta';
+  $('authGo').textContent=regMode?'Criar conta e entrar':'Entrar';
+  $('regFields').classList.toggle('hidden', !regMode);
+  $('authMsg').textContent='';
+  if(typeof setPwShown==='function') setPwShown(false);
+}
+function ambientRequireLogin(){
+  if(S.user) return false;
+  show('authScreen');
+  return ambientSayPt('Entra na sua conta primeiro, tá? Digita seu e-mail e sua senha aqui — nunca fala sua senha em voz alta. Depois eu monto seu estudo na hora.').then(function(){ return true; });
+}
+function ambientHandle(text){
+  var t=norm(text), screen=ambientCurrentScreen();
+  /* Pausar a escuta por voz. */
+  if(/^(para|pare|pausa|pausar|desliga|desligar|silencio|fica quieta)\b.*\b(ouvir|escuta|microfone)\b/.test(t) || /^(para de ouvir|pausa o microfone|desliga o microfone)$/.test(t)){
+    return ambientSayPt('Tá bom, pausei minha escuta. Quando quiser, toca no microfone aqui embaixo que eu volto.').then(function(){
+      Ambient.paused=true; ambientPrefSet('paused');
+    });
+  }
+  /* Tela de entrada: ajuda e conversa, mas senha só digitada. */
+  if(screen==='authScreen' && !S.user){
+    if(/\b(criar conta|cadastro|cadastrar|nova conta)\b/.test(t)){
+      ambientSetAuthMode(true);
+      return ambientSayPt('Pronto, abri o cadastro. Digita seu nome, e-mail e senha — a senha só digitada, nunca falada.');
+    }
+    if(/\b(entrar|login|ja tenho conta)\b/.test(t)){
+      ambientSetAuthMode(false);
+      return ambientSayPt('Pronto, abri a entrada. Digita seu e-mail e sua senha — a senha só digitada, nunca falada.');
+    }
+    if(/\b(como entro|como entrar|ajuda|senha|esqueci)\b/.test(t)){
+      return ambientSayPt('É só digitar seu e-mail e sua senha aqui na tela. Nunca fala sua senha em voz alta, tá? Se ainda não tem conta, fala “criar conta”.');
+    }
+  }
+  /* Estudo completo por voz, de qualquer tela. */
+  var intent=detectStudyIntent(text);
+  if(!intent && /\b(monta|montar|cria|criar|prepara|preparar|quero estudar|vamos estudar|comeca um estudo|inicia um estudo)\b/.test(t) && !/\b(nao quero|nao vou|agora nao)\b/.test(t)) intent={kind:'ask'};
+  if(intent){
+    if(!S.user) return ambientRequireLogin();
+    if(intent.kind==='ask'){
+      return ambientSayPt('Claro! Você quer estudar inglês, espanhol, francês, italiano ou matemática? É só falar.');
+    }
+    return Promise.resolve(startStudyFromVoice(intent, text));
+  }
+  /* Comandos de tela/modo. */
+  if(/\b(ranking|classificacao|placar)\b/.test(t) && /\b(abre|abrir|mostra|mostrar|vai|quero|ver)\b/.test(t)){
+    if(!S.user) return ambientRequireLogin();
+    renderRank(); show('rankScreen');
+    return ambientSayPt('Pronto, esse é o ranking. Pode continuar falando comigo daqui.');
+  }
+  if(/\b(ajustes|configuracoes|configuracao)\b/.test(t) && /\b(abre|abrir|mostra|mostrar|vai|quero|ver)\b/.test(t)){
+    if(!S.user) return ambientRequireLogin();
+    renderMore(); show('moreScreen');
+    return ambientSayPt('Pronto, esses são os ajustes. Continuo te ouvindo daqui.');
+  }
+  if(/\b(inicio|tela inicial|pagina inicial|volta pra casa|voltar pra casa)\b/.test(t)){
+    if(!S.user) return ambientRequireLogin();
+    refreshHome(); show('homeScreen');
+    return ambientSayPt('Pronto, voltamos ao início. Estou te ouvindo — pode falar ou pedir um estudo.');
+  }
+  if(/\b(sair da conta|deslogar|fazer logout)\b/.test(t)){
+    if(!S.user) return ambientSayPt('Você ainda não entrou na conta. Digita seu e-mail e sua senha para entrar.');
+    return ambientSayPt('Tchau! Quando voltar, eu continuo daqui.').then(function(){ $('logoutBtn').click(); });
+  }
+  if(/\b(perguntas da bara|modo perguntas|quero perguntas)\b/.test(t)){
+    if(!S.user) return ambientRequireLogin();
+    startMode('ask'); return Promise.resolve(true);
+  }
+  if(/\b(conversa guiada|modo conversa guiada)\b/.test(t)){
+    if(!S.user) return ambientRequireLogin();
+    startMode('chat'); return Promise.resolve(true);
+  }
+  if(/\b(frases armadilha|frase armadilha|modo armadilha)\b/.test(t)){
+    if(!S.user) return ambientRequireLogin();
+    startMode('trap'); return Promise.resolve(true);
+  }
+  if(/\b(conversar com a bara|conversa livre|quero conversar|vamos conversar)\b/.test(t)){
+    if(!S.user) return ambientRequireLogin();
+    startMode('free'); return Promise.resolve(true);
+  }
+  if(/\b(resolver problema|resolver uma conta|calculadora falante)\b/.test(t)){
+    if(!S.user) return ambientRequireLogin();
+    mathStartSolve(); return Promise.resolve(true);
+  }
+  if(/\b(abre|abrir|mostra|mostrar|vai para|quero ver)\b.*\b(matematica|contas)\b/.test(t)){
+    if(!S.user) return ambientRequireLogin();
+    showMathHome();
+    return ambientSayPt('Pronto, essa é a matemática. Fala “quero uma aula” ou “quero treinar”, ou me passa uma conta.');
+  }
+  var langCmd=t.match(/\b(coloca|muda|troca|seleciona|idioma)\b.*\b(ingles|english|espanhol|frances|italiano)\b/);
+  if(langCmd){
+    var map={ingles:'en',english:'en',espanhol:'es',frances:'fr',italiano:'it'};
+    S.lang=map[langCmd[2]];
+    try{ document.querySelectorAll('#langRow .lang').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-lang')===S.lang); }); }catch(e){}
+    return ambientSayPt('Pronto, coloquei '+LANGS[S.lang].name+'. Pode falar comigo ou pedir “monta um estudo”.');
+  }
+  if(/^(repete|repita|fala de novo|diz de novo)\b/.test(t) && Ambient.lastReply){
+    return ambientSayPt(Ambient.lastReply);
+  }
+  if(/\b(que horas sao|que hora e|qual e a hora)\b/.test(t)){
+    var now=new Date();
+    return ambientSayPt('Agora são '+now.getHours()+' horas e '+now.getMinutes()+' minutos. E aí, como está seu dia?');
+  }
+  if(/\b(o que voce faz|como voce funciona|me ajuda|ajuda)\b/.test(t)){
+    return ambientSayPt('Eu converso com você em qualquer tela, corrijo quando precisa e monto seu estudo. Fala por exemplo: “monta um estudo de inglês”, “quero estudar matemática” ou só conversa comigo.');
+  }
+  /* Conversa livre de verdade, igual pessoa: IA com histórico; se a
+     internet/servidor falhar, responde no modo guiado e continua ouvindo. */
+  var spoken=detectSpokenLang(text);
+  S.freeHistory.push({role:'user', text:text});
+  if(S.freeHistory.length>16) S.freeHistory=S.freeHistory.slice(-16);
+  return askBaraAI(text, spoken).then(function(ai){
+    var reply, failNote='';
+    if(ai && ai.ok){
+      reply={lang:ai.reply_lang, pt:ai.reply_pt, correction:ai.correction||null};
+    } else {
+      reply=freeGuidedReply(text);
+      failNote=' ('+aiFailText(ai && ai.reason)+')';
+    }
+    if(S.user) addXp(5);
+    S.lastFreeReply=reply.lang || reply.pt || '';
+    S.freeHistory.push({role:'bara', text:(reply.lang||'')+' — '+(reply.pt||'')});
+    if(S.freeHistory.length>16) S.freeHistory=S.freeHistory.slice(-16);
+    var L=LANGS[S.lang], parts=[];
+    if(spoken==='pt'){
+      if(reply.pt) parts.push([reply.pt,'pt-BR']);
+      if(reply.lang && norm(reply.lang)!==norm(reply.pt)) parts.push([reply.lang,L.tts]);
+    } else {
+      if(reply.lang) parts.push([reply.lang,L.tts]);
+      if(reply.pt && norm(reply.pt)!==norm(reply.lang)) parts.push([reply.pt,'pt-BR']);
+    }
+    if(reply.correction) parts.push(['Quase! O certo é: '+reply.correction+'. Mas continua, estou adorando conversar com você!','pt-BR']);
+    if(!parts.length) parts=[['Estou aqui com você. Me conta mais!','pt-BR']];
+    if(ambientModeOwnsMic()) return true; /* entrou num estudo enquanto pensava: não fala por cima */
+    return ambientSpeak(parts, (reply.pt || reply.lang || '')+failNote);
+  });
+}
+/* Botão fixo + retomada automática. */
+(function ambientInit(){
+  var btn=$('ambientBtn');
+  if(btn) btn.onclick=function(){
+    if(typeof warmUpBaraServer==='function') warmUpBaraServer();
+    if(!Ambient.enabled || Ambient.paused || Ambient.permissionDenied) ambientEnable();
+    else ambientPause();
+  };
+  document.addEventListener('focusin', function(e){
+    var t=e.target;
+    if(t && /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName||'')) $('ambientBar').classList.add('keyboard');
+  });
+  document.addEventListener('focusout', function(){
+    setTimeout(function(){ $('ambientBar').classList.remove('keyboard'); }, 120);
+  });
+  document.addEventListener('visibilitychange', function(){
+    if(document.hidden) ambientStopRecognition(true);
+    else ambientSyncSoon(400);
+  });
+  window.addEventListener('online', function(){ Ambient.failures=0; ambientSyncSoon(400); });
+  window.addEventListener('offline', function(){
+    ambientSetUI('error','Sem internet agora — quando voltar, eu continuo ouvindo.');
+  });
+  window.addEventListener('pagehide', function(){ ambientStopRecognition(true); });
+  /* Vigia anti-travamento: nenhum estado pode ficar preso para sempre. */
+  setInterval(function(){
+    if(Ambient.busy && Ambient.busySince && Date.now()-Ambient.busySince>65000){
+      Ambient.busy=false; Ambient.heardText=''; stopBaraSpeech();
+      ambientSetUI('error','Demorou demais e eu destravei — já voltei a te ouvir.');
+      ambientSyncSoon(600);
+    } else if(Ambient.enabled && !Ambient.paused && !Ambient.active && !Ambient.busy && !S.ttsBusy && !ambientModeOwnsMic() && !document.hidden){
+      ambientSync();
+    }
+  }, 5000);
+  var pref=ambientPrefGet();
+  if(pref==='paused'){ Ambient.enabled=true; Ambient.paused=true; ambientSync(); }
+  else if(pref==='on' || S.user){
+    /* Quem já entrou pediu escuta sempre: liga ao abrir. Se o navegador
+       exigir permissão, a barra mostra o toque necessário. */
+    Ambient.enabled=true; Ambient.paused=false; ambientPrefSet('on');
+    ambientSyncSoon(700);
+  } else {
+    Ambient.enabled=false; ambientSync();
+  }
+})();
+
 
 /* ---------- ganchos de teste (jsdom) ---------- */
 window.__bara = {
@@ -3450,6 +4036,7 @@ window.__bara = {
   askBaraAI:askBaraAI, aiFailText:aiFailText, freeGuidedReply:freeGuidedReply, freeHeard:freeHeard, /* v1.7 */
   detectSpokenLang:detectSpokenLang, /* v1.9 — teste: idioma detectado na fala da conversa livre */
   freeListen:freeListen, freeGreet:freeGreet, freeStarter:freeStarter, BARA_API:BARA_API, FREE_AI_TIMEOUT_MS:FREE_AI_TIMEOUT_MS, /* v1.7 */
+  Ambient:Ambient, ambientSync:ambientSync, ambientEnable:ambientEnable, ambientPause:ambientPause, ambientDeliver:ambientDeliver, ambientHandle:ambientHandle, ambientCanListen:ambientCanListen, ambientModeOwnsMic:ambientModeOwnsMic, ambientCurrentScreen:ambientCurrentScreen, detectStudyIntent:detectStudyIntent, startStudyFromVoice:startStudyFromVoice, show:show, /* v2.2 escuta todas paginas */
   mathSolve:mathSolve, mathGenQuestion:mathGenQuestion, mathCheckAnswer:mathCheckAnswer, mathStartTrain:mathStartTrain, mathStartSolve:mathStartSolve, mathStartLesson:mathStartLesson, mathSolveHeard:mathSolveHeard, mathCheckTrain:mathCheckTrain, mathEndTrain:mathEndTrain, getMath:getMath, getMathTopic:getMathTopic, mathShowResult:mathShowResult, renderMathHome:renderMathHome, showMathHome:showMathHome, mathSetLevel:mathSetLevel, mathWordsToDigits:mathWordsToDigits, mathParseNumber:mathParseNumber, mathFmt:mathFmt, mathNumToWords:mathNumToWords, mathAskAI:mathAskAI, MATH_LEVELS:MATH_LEVELS, MATH_TOPICS:MATH_TOPICS, MATH_LESSONS:MATH_LESSONS /* v2.0 — matemática */
 };
 </script>
