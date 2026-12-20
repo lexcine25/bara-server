@@ -330,12 +330,16 @@ function authEmail(req) {
 // (FranciscaNeural) via Edge TTS, com vozes femininas naturais nos
 // idiomas de estudo. Se falhar, o app cai para o TTS nativo — nunca muda.
 const EDGE_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
+/* VOZ FIXA (Alex, 2026-12-20): UMA voz feminina multilíngue para
+   TUDO — português e idiomas de estudo com a mesma voz, sem trocar
+   de pessoa no meio da conversa. */
+const VOZ_MUSE_UNICA = "pt-BR-ThalitaMultilingualNeural";
 const VOZES_MUSE = {
-  "pt-BR": { voice: "pt-BR-FranciscaNeural", lang: "pt-BR" },
-  "en-US": { voice: "en-US-AriaNeural", lang: "en-US" },
-  "es-ES": { voice: "es-ES-ElviraNeural", lang: "es-ES" },
-  "fr-FR": { voice: "fr-FR-DeniseNeural", lang: "fr-FR" },
-  "it-IT": { voice: "it-IT-ElsaNeural", lang: "it-IT" },
+  "pt-BR": { voice: VOZ_MUSE_UNICA, lang: "pt-BR" },
+  "en-US": { voice: VOZ_MUSE_UNICA, lang: "en-US" },
+  "es-ES": { voice: VOZ_MUSE_UNICA, lang: "es-ES" },
+  "fr-FR": { voice: VOZ_MUSE_UNICA, lang: "fr-FR" },
+  "it-IT": { voice: VOZ_MUSE_UNICA, lang: "it-IT" },
 };
 const vozCache = new Map();
 const vozRate = new Map();
@@ -594,13 +598,28 @@ async function gerarAudioVoz(texto, lang, rate) {
   });
 }
 
+const vozEmAndamento = new Map();
 async function audioVozMuse(texto, lang, rate) {
   const chave = (VOZES_MUSE[lang] ? lang : "pt-BR") + "|" + (Number(rate)||0.95) + "|" + texto;
   if (vozCache.has(chave)) { const a = vozCache.get(chave); vozCache.delete(chave); vozCache.set(chave, a); return a; }
-  const audio = await gerarAudioVoz(texto, lang, rate);
-  vozCache.set(chave, audio);
-  while (vozCache.size > 200) vozCache.delete(vozCache.keys().next().value);
-  return audio;
+  if (vozEmAndamento.has(chave)) return vozEmAndamento.get(chave);
+  const trabalho = (async () => {
+    let ultimoErro = null;
+    for (let tentativa = 1; tentativa <= 3; tentativa++) {
+      try {
+        const audio = await gerarAudioVoz(texto, lang, rate);
+        vozCache.set(chave, audio);
+        while (vozCache.size > 200) vozCache.delete(vozCache.keys().next().value);
+        return audio;
+      } catch (e) {
+        ultimoErro = e;
+        if (tentativa < 3) await new Promise(r => setTimeout(r, tentativa * 400));
+      }
+    }
+    throw ultimoErro;
+  })();
+  vozEmAndamento.set(chave, trabalho);
+  try { return await trabalho; } finally { vozEmAndamento.delete(chave); }
 }
 
 // ---------- CORS ----------
@@ -655,7 +674,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "oi-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "2.3", escuta: "todas-paginas", microfone_unico: "um-por-tela" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "oi-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "2.4", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag" });
 
     if (req.method === "GET" && url === "/api/ranking") {
       const ranking = Object.values(db.progress)
