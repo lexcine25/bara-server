@@ -1134,7 +1134,7 @@ function bankFor(mode){
    Conta local antiga migra para o servidor no primeiro login. */
 var baraToken=null;
 try{ baraToken=localStorage.getItem('bara_token'); }catch(e){}
-function baraBase(){ return (typeof BARA_API!=='undefined' && BARA_API && BARA_API!=='.') ? BARA_API : ''; }
+function baraBase(){ if(typeof BARA_API!=='undefined' && BARA_API && BARA_API!=='.') return BARA_API; return (location.protocol==='http:'||location.protocol==='https:') ? '' : 'https://bara-server-production-29e04c98.up.railway.app'; }
 function baraAuthHeaders(){ var h={'Content-Type':'application/json'}; if(baraToken) h['Authorization']='Bearer '+baraToken; return h; }
 function baraSetToken(t){ baraToken=t||null; try{ if(t) localStorage.setItem('bara_token',t); else localStorage.removeItem('bara_token'); }catch(e){} }
 function baraApi(path,body){
