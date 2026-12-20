@@ -372,6 +372,7 @@ body.tv #authScreen .bara-img{width:auto;height:min(46vh,420px)}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
+    <p class="note">🎙️ Voz da Muse na Bara • conversa livre como pessoa • v2.1 build voz-muse-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -806,6 +807,40 @@ function addXp(n){ if(!S.user) return; S.user.xp=(S.user.xp||0)+n; S.user.coins=
    comecava a mexer ao ENFILEIRAR a fala, antes da voz sair, e
    ficava fora de ordem (o Alex reclamou). */
 function setSpeaking(on){ ['homeBara','stageBara'].forEach(function(id){ var el=$(id); if(el) el.classList.toggle('speaking', !!on); }); if(typeof baraTalkAnim==='function') baraTalkAnim(!!on); }
+
+/* Voz da Muse: voz feminina pt-BR natural do servidor da Bara
+   (semelhante a aprovada pelo Alex). Boca so mexe quando o audio
+   comeca de verdade; se o servidor falhar/demorar, cai para o TTS
+   nativo — a Bara nunca fica muda e o loop ouvir/responder segue. */
+var baraAudioAtual=null;
+function pararAudioMuse(){ if(baraAudioAtual){ try{ baraAudioAtual.pause(); }catch(e){} baraAudioAtual=null; } }
+function falarVozMuse(text, lang, rate, myId, finish){
+  return new Promise(function(resolve){
+    var settled=false;
+    var fail=function(){ if(!settled){ settled=true; resolve(false); } };
+    try{
+      if(typeof fetch!=='function' || typeof Audio==='undefined') return fail();
+      var base=(typeof BARA_API!=='undefined' && BARA_API) ? BARA_API : 'https://bara-server-production-29e04c98.up.railway.app';
+      var ctrl=(typeof AbortController!=='undefined') ? new AbortController() : null;
+      var to=setTimeout(function(){ if(ctrl) try{ctrl.abort();}catch(e){} fail(); }, 4500);
+      fetch(base+'/api/voz',{method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({text:text, lang:lang||'pt-BR', rate:rate||S.voiceRate}),
+        signal:ctrl?ctrl.signal:undefined})
+      .then(function(r){ if(!r.ok) throw new Error('voz '+r.status); return r.blob(); })
+      .then(function(blob){
+        clearTimeout(to);
+        if(settled || S.ttsActiveId!==myId){ return fail(); }
+        var url=URL.createObjectURL(blob);
+        var a=new Audio(url); baraAudioAtual=a;
+        a.onplay=function(){ if(S.ttsActiveId===myId) setSpeaking(true); };
+        a.onended=function(){ try{URL.revokeObjectURL(url);}catch(e){} if(baraAudioAtual===a) baraAudioAtual=null; if(!settled){settled=true; resolve(true);} finish(myId); };
+        a.onerror=function(){ try{URL.revokeObjectURL(url);}catch(e){} fail(); };
+        var pr=a.play(); if(pr && pr.catch) pr.catch(fail);
+      })
+      .catch(function(){ clearTimeout(to); fail(); });
+    }catch(e){ fail(); }
+  });
+}
 var ttsSeq=0;
 function ttsSpeak(text, lang, rate){
   /* Parte vazia nao fala nada e nao pode travar a sequencia (antes
@@ -825,6 +860,15 @@ function ttsSpeak(text, lang, rate){
     var started=false;
     var speakNow=function(){
       if(started || done) return; started=true;
+      falarVozMuse(text, lang, rate, myId, finish).then(function(ok){
+        if(ok || done) return;
+        falarNativo();
+      });
+      var r0=rate||S.voiceRate||1;
+      timer=setTimeout(function(){ finish(myId); }, Math.max(15000, Math.min(90000, 7000 + (text||'').length*115/r0)));
+    };
+    var falarNativo=function(){
+      if(done) return;
       try{
         if(window.AndroidTTS && AndroidTTS.isAvailable && AndroidTTS.isAvailable()){
           if(AndroidTTS.speakWithId) AndroidTTS.speakWithId(text, lang, rate||S.voiceRate, myId);
@@ -839,8 +883,7 @@ function ttsSpeak(text, lang, rate){
       /* Rede de seguranca se o fim da fala nunca chegar: o prazo cresce
          com o tamanho do texto, para a boca nao fechar no meio de uma
          fala longa (antes eram 15 s fixos). */
-      var r=rate||S.voiceRate||1;
-      timer=setTimeout(function(){ finish(myId); }, Math.max(12000, Math.min(90000, 4000 + (text||'').length*115/r)));
+      /* prazo de seguranca ja armado em speakNow */
     };
     /* A Bara TEM que falar: se o TTS nativo ainda esta inicializando
        (comeco do aplicativo), espera ele ficar pronto por ate 4 s em
@@ -870,6 +913,7 @@ function speakParts(parts){
 /* Para a voz da Bara na hora e cancela o resto da sequência de fala. */
 function stopBaraSpeech(){
   S.speechGen=(S.speechGen||0)+1;
+  pararAudioMuse();
   try{ if(window.AndroidTTS) AndroidTTS.stop(); }catch(e){}
   try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){}
   S.ttsBusy=false; S.ttsActiveId=null; setSpeaking(false);
@@ -2134,14 +2178,24 @@ function freeGuidedReply(text){
     var w2=findVocabWord(m2[1]);
     if(w2) return {lang:w2.word+' means '+w2.pt+'.', pt:'"'+w2.word+'" significa "'+w2.pt+'".', correction:null};
   }
+  if(/\b(cansado|cansada|sono|dormir mal|exausto)\b/.test(t)) return {lang:"Oh no, rest a little, okay? Tell me about your day.", pt:'Ai, descansa um pouquinho, tá? Me conta como foi seu dia, estou te ouvindo.', correction:null};
+  if(/\b(triste|chateado|chateada|mal hoje|nao estou bem)\b/.test(t)) return {lang:"I'm here with you. Tell me what happened.", pt:'Estou aqui com você. Me conta o que aconteceu, sem pressa.', correction:null};
+  if(/\b(feliz|alegre|muito bem|otimo|maravilha|deu certo)\b/.test(t)) return {lang:"That's wonderful! Tell me more!", pt:'Que maravilha! Fico feliz por você! Me conta mais!', correction:null};
+  if(/\b(radio|musica|sertanejo|pagode|dance|internacional)\b/.test(t)) return {lang:"I love music too! What are you listening to?", pt:'Eu também adoro música! O que você está ouvindo na rádio hoje?', correction:null};
+  if(/\b(futebol|jogo|time|gol)\b/.test(t)) return {lang:"Oh, football! Who are you rooting for?", pt:'Futebol! Pra quem você está torcendo?', correction:null};
+  if(/\b(fome|comer|almoco|janta|cafe da manha|comida)\b/.test(t)) return {lang:"Yum! What did you eat?", pt:'Hmm, que delícia! O que você comeu?', correction:null};
+  if(/\b(trabalho|trabalhando|servico|cliente)\b/.test(t)) return {lang:"How was work today?", pt:'E como foi o trabalho hoje? Me conta!', correction:null};
+  if(/\b(familia|mae|pai|filho|filha|esposa|marido)\b/.test(t)) return {lang:"Family is everything. How are they?", pt:'Família é tudo, né? Como eles estão?', correction:null};
+  if(/\b(calor|frio|chuva|sol|tempo hoje)\b/.test(t)) return {lang:"And how is the weather there?", pt:'E o tempo aí, como está hoje?', correction:null};
+  if(/\b(como foi seu dia|e voce|e ai|novidades)\b/.test(t)) return {lang:"My day is great now that you're here! And yours?", pt:'Meu dia ficou ótimo agora que você chegou! E o seu, como foi?', correction:null};
   var w3=findVocabWord(t);
   if(w3){
     return {lang:w3.word+'! Very good!', pt:'Boa! "'+w3.word+'" significa "'+w3.pt+'" em português. Continua!', correction:null};
   }
   var generics=[
-    {lang:FREE_GENERIC[S.lang], pt:'Legal! Você disse "'+text.trim()+'" — continua falando comigo em '+L.name+'!'},
+    {lang:FREE_GENERIC[S.lang], pt:'Legal! Me conta mais disso — estou adorando conversar com você!'},
     {lang:'Tell me more!', pt:'Me conta mais! Estou te ouvindo — fala mais um pouco em '+L.name+'.'},
-    {lang:'Good! Try again!', pt:'Boa! Tenta dizer isso de outro jeito em '+L.name+' — eu te ajudo!'}
+    {lang:'Good! Try again!', pt:'Entendi! E aí, o que mais aconteceu? Pode falar do seu jeito que eu te acompanho.'}
   ];
   return generics[Math.floor(Math.random()*generics.length)];
 }
@@ -2177,9 +2231,15 @@ function freeHeard(text, spoken){
     S.freeHistory.push({role:'bara', text:r.lang+' — '+r.pt});
     if(S.freeHistory.length>8) S.freeHistory=S.freeHistory.slice(-8);
     diagLog(usedAI?'resposta da IA (Gemini)':'resposta guiada (sem IA)');
-    var parts=[[r.lang, L.tts]];
-    if(r.pt && norm(r.pt)!==norm(r.lang)) parts.push([r.pt,'pt-BR']);
-    if(r.correction) parts.push(['O certo é: '+r.correction,'pt-BR']);
+    var parts=[];
+    if(spokenLang==='pt'){
+      if(r.pt) parts.push([r.pt,'pt-BR']);
+      if(r.lang && norm(r.lang)!==norm(r.pt)) parts.push([r.lang, L.tts]);
+    } else {
+      if(r.lang) parts.push([r.lang, L.tts]);
+      if(r.pt && norm(r.pt)!==norm(r.lang)) parts.push([r.pt,'pt-BR']);
+    }
+    if(r.correction) parts.push(['Quase! O certo é: '+r.correction+'. Mas continua, estou adorando conversar com você!','pt-BR']);
     return speakParts(parts);
   }).then(function(){
     if(S.waiting && S.mode==='free' && S.freeSeq===mySeq) freeListen();
@@ -2216,7 +2276,9 @@ function freeGreet(){
   clearBigErr(); /* v1.8: erro de outro modo não fica na conversa livre */
   var L=LANGS[S.lang];
   var name=(S.user&&S.user.name||'').split(' ')[0];
-  var greet='Oi'+(name?', '+name:'')+'! Agora a gente pode conversar de verdade. Fala qualquer coisa comigo em '+L.name+' — eu respondo, corrijo e continuo a conversa!';
+  var hora=new Date().getHours();
+  var saud=hora<12?'Bom dia':(hora<18?'Boa tarde':'Boa noite');
+  var greet=saud+(name?', '+name:'')+'! Que bom te ver! A gente pode conversar de qualquer assunto, como gente mesmo — me conta como foi seu dia. E se falar alguma coisinha errada em '+L.name+', eu corrijo com carinho. O estudo de inglês e matemática continua completinho nos outros modos!';
   bubble('🗣️ '+esc(greet), 'Fale no microfone ou digite abaixo. Cada troca vale +5 XP.');
   $('stageStatus').textContent='Ouvindo...';
   speakParts([[greet,'pt-BR']]).then(function(){ freeListen(); });
