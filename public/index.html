@@ -174,6 +174,9 @@ body.tv .score .pill{font-size:18px}
 #authScreen .note{text-align:center;font-size:13px;color:#8fd8b8}
 #authScreen #authMsg{color:var(--gold);font-weight:700;min-height:0}
 #authScreen #authMsg:empty{display:none}
+#authScreen #authWhats{display:none;margin-top:14px;background:#25d366;color:#06351d;font-size:16px;font-weight:900;text-align:center;text-decoration:none;border-radius:16px;padding:16px 14px;box-shadow:0 12px 26px rgba(37,211,102,.35)}
+#authScreen #authWhats.show{display:block}
+#authScreen #authWhats:active{transform:scale(.98)}
 /* TV / Fire Stick: cartão centrado e legível a distância, foco claro */
 body.tv #authScreen{padding-top:24px}
 body.tv #authScreen .card{max-width:680px;margin:24px auto 0;padding:30px 34px 24px}
@@ -292,6 +295,7 @@ body.tv .nivel-btn{font-size:19px;padding:16px 6px}
     </div>
     <button class="btn" id="authGo" type="button">Entrar</button>
     <p class="note" id="authMsg"></p>
+    <a id="authWhats" href="https://wa.me/5527997086521" target="_blank" rel="noopener">💬 Pedir liberação no WhatsApp<br>(27) 99708-6521</a>
     <p class="note">Sua conta fica salva neste aparelho. Nada sai daqui.</p>
   </div>
 </div>
@@ -3917,13 +3921,22 @@ function setPwShown(on){
   $('pwEye').setAttribute('aria-label', on ? 'Esconder senha' : 'Mostrar senha');
 }
 $('pwEye').onclick=function(){ setPwShown(!pwShown); };
+function authWhatsShow(name,email){
+  var a=$('authWhats'); if(!a) return;
+  var txt='Olá! Criei minha conta na Bara e estou aguardando liberação. Pode liberar meu acesso?';
+  if(name) txt+='\nNome: '+name;
+  if(email) txt+='\nE-mail: '+email;
+  a.href='https://wa.me/5527997086521?text='+encodeURIComponent(txt);
+  a.classList.add('show');
+}
+function authWhatsHide(){ var a=$('authWhats'); if(a) a.classList.remove('show'); }
 $('authSwitch').onclick=function(){
   regMode=!regMode;
   $('authTitle').textContent = regMode ? 'Criar conta' : 'Entrar';
   $('authSwitch').textContent = regMode ? 'Já tenho conta' : 'Criar conta';
   $('authGo').textContent = regMode ? 'Criar conta' : 'Entrar';
   $('regFields').classList.toggle('hidden', !regMode);
-  $('authMsg').textContent='';
+  $('authMsg').textContent=''; authWhatsHide();
   setPwShown(false);
 };
 document.querySelectorAll('[data-gender]').forEach(function(b){
@@ -3936,6 +3949,7 @@ $('authGo').onclick=function(){
   var msg=$('authMsg');
   if(!email || email.indexOf('@')<0){ msg.textContent='Digite um e-mail válido.'; return; }
   if(!pass || pass.length<4){ msg.textContent='Digite sua senha.'; return; }
+  authWhatsHide();
   var btn=$('authGo'); btn.disabled=true;
   function done(){ btn.disabled=false; }
   function enterOk(j,isNew){
@@ -3946,6 +3960,7 @@ $('authGo').onclick=function(){
   function waiting(j){
     done(); baraSetToken(null);
     msg.textContent=(j && j.message) || 'Conta criada! Agora é só aguardar a equipe liberar seu acesso. Depois é só entrar com seu e-mail e senha.';
+    authWhatsShow(($('regName') && $('regName').value.trim()) || '', email);
   }
   if(regMode){
     var name=$('regName').value.trim();
@@ -3960,7 +3975,7 @@ $('authGo').onclick=function(){
   } else {
     baraApi('/api/login',{email:email,password:pass}).then(function(j){ enterOk(j,false); })
     .catch(function(err){
-      if(err && err.status===403){ done(); baraSetToken(null); msg.textContent=err.message; return; }
+      if(err && err.status===403){ done(); baraSetToken(null); msg.textContent=err.message; authWhatsShow('', email); return; }
       var acc=ACCOUNTS[email];
       if(err && err.status===401 && acc && acc.pass===hashPass(pass)){
         /* Conta local antiga: envia para o servidor (aguardando liberação). */
@@ -3983,7 +3998,7 @@ $('authGo').onclick=function(){
     });
   }
 };
-$('logoutBtn').onclick=function(){ if(baraToken) baraApi('/api/logout',{}).catch(function(){}); baraSetToken(null); S.user=null; S.mode=null; S.waiting=false; stopMic(); setPwShown(false); $('authPass').value=''; show('authScreen'); $('authMsg').textContent=''; };
+$('logoutBtn').onclick=function(){ if(baraToken) baraApi('/api/logout',{}).catch(function(){}); baraSetToken(null); S.user=null; S.mode=null; S.waiting=false; stopMic(); setPwShown(false); $('authPass').value=''; show('authScreen'); $('authMsg').textContent=''; authWhatsHide(); };
 function enterApp(greet){
   /* Ao abrir/entrar, a Bara já cumprimenta falando e abre o
      microfone ouvindo a resposta (pedido do Alex). Sair volta
