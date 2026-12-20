@@ -388,7 +388,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.4 build voz-fixa-boca-sem-lag-1</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.5 build resposta-rapida-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -904,12 +904,12 @@ function buscarVozMuse(text, lang, rate){
   var base=(typeof BARA_API!=='undefined' && BARA_API && BARA_API!=='.') ? BARA_API : 'https://bara-server-production-29e04c98.up.railway.app';
   var tentativa=function(n){
     var ctrl=(typeof AbortController!=='undefined') ? new AbortController() : null;
-    var to=setTimeout(function(){ if(ctrl) try{ctrl.abort();}catch(e){} }, 15000);
+    var to=setTimeout(function(){ if(ctrl) try{ctrl.abort();}catch(e){} }, 9000);
     return fetch(base+'/api/voz',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({text:text, lang:lang||'pt-BR', rate:rate||S.voiceRate}),
       signal:ctrl?ctrl.signal:undefined})
     .then(function(r){ clearTimeout(to); if(!r.ok) throw new Error('voz '+r.status); return r.blob(); })
-    .catch(function(e){ clearTimeout(to); if(n<3) return new Promise(function(res){ setTimeout(res, n*450); }).then(function(){ return tentativa(n+1); }); throw e; });
+    .catch(function(e){ clearTimeout(to); if(n<3) return new Promise(function(res){ setTimeout(res, n*200); }).then(function(){ return tentativa(n+1); }); throw e; });
   };
   var pr=tentativa(1);
   vozMuseCache[chave]=pr;
@@ -956,7 +956,7 @@ function ttsSpeak(text, lang, rate){
       if(id && id!==myId) return; /* fim de uma frase antiga nao fecha a atual */
       if(done) return; done=true;
       if(S.ttsActiveId===myId){ S.ttsActiveId=null; S.ttsBusy=false; }
-      setSpeaking(false); if(timer) clearTimeout(timer); if(typeof ambientSyncSoon==='function') ambientSyncSoon(700); resolve();
+      setSpeaking(false); if(timer) clearTimeout(timer); if(typeof ambientSyncSoon==='function') ambientSyncSoon(250); resolve();
     };
     window.__baraTtsDone = finish;
     var started=false;
@@ -994,7 +994,7 @@ function stopBaraSpeech(){
   try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){}
   S.ttsBusy=false; S.ttsActiveId=null; setSpeaking(false);
   if(window.__baraTtsDone) window.__baraTtsDone();
-  if(typeof ambientSyncSoon==='function') ambientSyncSoon(700);
+  if(typeof ambientSyncSoon==='function') ambientSyncSoon(250);
 }
 /* Registra a última fala da Bara para o filtro anti-eco: quem fala por
    speakParts direto (resultado/correção da matemática) precisa chamar
@@ -1054,7 +1054,7 @@ function speakThenListen(parts, recLang, expectedList, onHeard){
      temporizador quando outra pergunta começa. */
   var myToken = ++S.turnToken;
   return speakParts(parts).then(function(){
-    return new Promise(function(res){ setTimeout(function(){ if (S.turnToken === myToken && S.mode) openMic(); res(); }, 600); /* folga de 600 ms depois que ela termina de falar, para o eco do alto-falante morrer antes de o microfone abrir */ });
+    return new Promise(function(res){ setTimeout(function(){ if (S.turnToken === myToken && S.mode) openMic(); res(); }, 300); /* folga de 300 ms depois que ela termina de falar, para o eco do alto-falante morrer antes de o microfone abrir */ });
   });
 }
 /* Inicio/fim REAIS da voz, vindos do TTS nativo com o id da frase:
@@ -1087,10 +1087,10 @@ window.__onTtsError = function(reason, id){ if(id && window.__baraTtsDone) windo
    microfone verde, e cada toque no microfone podia travar de novo. */
 var LISTEN_TIMEOUT_MS = 45000; /* v1.3: vigia de 45 s sem nenhuma fala (era 20 s) — não desiste depois de 5 s de silêncio */
 var RESULT_GRACE_MS = 6000; /* v2.1 corrigida: depois do fim da fala, espera o resultado por 6 s (era 8 s) — só como rede de segurança quando NÃO há parcial; com parcial, quem julga é o settle de 0,8 s / silêncio de 1,2 s / teto de 3,5 s, nunca esta graça */
-var PARTIAL_SETTLE_MS = 800; /* v2.1 corrigida: depois do fim da fala, se o resultado final não chegar em 0,8 s e existir uma parcial, julga a parcial na hora (era 2,5 s na v1.4 — ele já parou de falar, esperar 2,5 s era o atraso que o Alex via na tela) */
-var PARTIAL_QUIET_MS = 1200; /* v2.1 corrigida: nos modos de RESPOSTA (Perguntas, conversa guiada, Frases-armadilha, treino de matemática) a parcial é julgada 1,2 s depois de parar de mudar — era 2 s na v2.1 e 6 s na v1.9, e mesmo assim o Alex relatou atraso no aparelho dele. Se a parcial já contém a resposta esperada, nem isso espera: confirma na hora (maybeFastConfirm). */
+var PARTIAL_SETTLE_MS = 450; /* v2.1 corrigida: depois do fim da fala, se o resultado final não chegar em 0,8 s e existir uma parcial, julga a parcial na hora (era 2,5 s na v1.4 — ele já parou de falar, esperar 2,5 s era o atraso que o Alex via na tela) */
+var PARTIAL_QUIET_MS = 700; /* v2.1 corrigida: nos modos de RESPOSTA (Perguntas, conversa guiada, Frases-armadilha, treino de matemática) a parcial é julgada 1,2 s depois de parar de mudar — era 2 s na v2.1 e 6 s na v1.9, e mesmo assim o Alex relatou atraso no aparelho dele. Se a parcial já contém a resposta esperada, nem isso espera: confirma na hora (maybeFastConfirm). */
 var PARTIAL_QUIET_SOLVE_MS = 2000; /* v2.1 corrigida: no resolver de matemática (ditar o problema, sem resposta esperada) mantém 2 s para não cortar a pausa de quem está pensando no problema */
-var PARTIAL_QUIET_FREE_MS = 4000; /* v2.1: na conversa livre a frase pode ser longa, então o prazo é maior (4 s) para não cortar no meio — mas sem os 6 s de antes, que pareciam travamento. */
+var PARTIAL_QUIET_FREE_MS = 1800; /* v2.1: na conversa livre a frase pode ser longa, então o prazo é maior (4 s) para não cortar no meio — mas sem os 6 s de antes, que pareciam travamento. */
 var PARTIAL_CAP_MS = 3500; /* v2.1 corrigida — TETO ABSOLUTO nos modos de resposta: no máximo 3,5 s desde a PRIMEIRA parcial não vazia, julga a parcial mais recente, mesmo que o reconhecedor continue mandando parciais (ruído, respiração, eco) e reiniciando o temporizador de silêncio a cada uma — era o caminho que nunca confirmava no aparelho do Alex */
 var ECHO_GUARD_MS = 2200; /* v2.1 (eco): nos primeiros 2,2 s depois de abrir o microfone, palavra solta da pergunta ou a frase da armadilha repetida sao eco da voz dela; depois disso contam como fala dele de verdade */
 var ECHO_WINDOW_MS = ECHO_GUARD_MS;
@@ -1305,7 +1305,7 @@ function stopMic(opts){
   try{ if(window.AndroidSpeech) AndroidSpeech.stopListening(); }catch(e){}
   try{ if(S.webRec) S.webRec.stop(); }catch(e){}
   pararGravacaoWeb();
-  if(typeof ambientSyncSoon==='function') ambientSyncSoon(700);
+  if(typeof ambientSyncSoon==='function') ambientSyncSoon(250);
 }
 
 /* ---------- microfone WEB por gravação (correção 2026-12-19) ----------
@@ -1347,7 +1347,7 @@ function ouvirGravandoWeb(t){
       var now=Date.now();
       if(level>0.035){ if(!spokeAt) spokeAt=now; lastLoud=now; t.spoke=true; $('stageLive').textContent='🗣️ Ouvindo você...'; }
       var silenceMs = spokeAt ? (now-lastLoud) : 0;
-      if((spokeAt && silenceMs>1600 && now-startedAt>1200) || now-startedAt>20000 || (!spokeAt && now-startedAt>15000)){
+      if((spokeAt && silenceMs>800 && now-startedAt>1200) || now-startedAt>20000 || (!spokeAt && now-startedAt>15000)){
         clearInterval(S.webRecTimer); S.webRecTimer=null;
         try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
       }
@@ -1971,7 +1971,7 @@ function sayAndWait(parts, reopen){
   S.lastBaraSpeech = parts.map(function(p){ return p[0]; }).join(' ');
   S.lastBaraSpeechNorm = norm(S.lastBaraSpeech);
   return speakParts(parts).then(function(){
-    if(reopen && S.waiting && !S.micStoppedByUser){ setTimeout(openMic, 600); }
+    if(reopen && S.waiting && !S.micStoppedByUser){ setTimeout(openMic, 300); }
   });
 }
 function answerHeard(text, spoken){
@@ -2187,7 +2187,7 @@ function checkTrap(heard, t){
    continuar — é só falar de novo. Na TV / Fire Stick sem microfone, a
    conversa é digitada (o palco já cai para digitação sozinho). */
 var BARA_API = '.';
-var FREE_AI_TIMEOUT_MS = 10000; /* v2.1 corrigida: 10 s por tentativa (era 15 s) — o servidor já limita a cadeia de modelos a ~10 s no total; esperar 15 s só alongava o "Pensando...". Com 1 retry depois de 1 s, a resposta guiada chega em no máximo ~21 s em vez de ~33 s */
+var FREE_AI_TIMEOUT_MS = 8000; /* v2.1 corrigida: 10 s por tentativa (era 15 s) — o servidor já limita a cadeia de modelos a ~10 s no total; esperar 15 s só alongava o "Pensando...". Com 1 retry depois de 1 s, a resposta guiada chega em no máximo ~21 s em vez de ~33 s */
 /* v1.9 corrigida — o motivo "network" mentia: dizia "Sem internet" mesmo
    com o telefone online (a falha era na chamada ao servidor, não na
    internet do telefone — o Alex mandou a captura). Agora distingue:
@@ -2195,7 +2195,7 @@ var FREE_AI_TIMEOUT_MS = 10000; /* v2.1 corrigida: 10 s por tentativa (era 15 s)
    no telefone"; com rede, diz que o servidor não respondeu e que vai
    tentar de novo. Antes de desistir, tenta 1 vez depois de 3 s. */
 var FREE_AI_RETRY_MS = 1000; /* v2.1 corrigida: 1 nova tentativa, 1 s depois (era 3 s) */
-var FREE_AI_RETRYABLE = {network:true, timeout:true, 'google-error':true, server:true};
+var FREE_AI_RETRYABLE = {network:true, 'google-error':true, server:true};
 /* v1.8 — quando a IA falha, o motivo volta junto (antes voltava só null
    e o app caía no modo guiado em silêncio — o Alex não tinha como saber
    se a IA tinha respondido ou não). freeHeard mostra o motivo em texto
@@ -2225,7 +2225,7 @@ function askBaraAIOnce(message, spokenLang){
     /* v1.7 — o histórico vai SEM a mensagem atual: ela já vai no campo
        "message" do pedido — mandar as duas seria repetir a fala do
        usuário duas vezes para a IA. */
-    var payload={message:message, lang:S.lang, spokenLang:spokenLang||null, history:(S.freeHistory||[]).slice(0,-1).slice(-8), userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:!!(S.user&&S.user.filter), gender:(S.user&&S.user.gender)||null};
+    var payload={message:message, lang:S.lang, spokenLang:spokenLang||null, history:(S.freeHistory||[]).slice(0,-1).slice(-4), userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:!!(S.user&&S.user.filter), gender:(S.user&&S.user.gender)||null, rate:S.voiceRate||null};
     try{
       fetch(BARA_API+'/api/chat',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
       .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }).catch(function(){ return {status:r.status, j:null}; }); })
@@ -3710,7 +3710,7 @@ function ambientNativePartial(txt){
   if(Ambient.partialTimer) clearTimeout(Ambient.partialTimer);
   Ambient.partialTimer=setTimeout(function(){
     if(Ambient.active && Ambient.route==='native' && Ambient.partial) ambientDeliver(Ambient.partial);
-  }, 2600);
+  }, 1100);
 }
 function ambientNativeResult(txt){
   txt=String(txt||'').trim() || Ambient.partial;
@@ -3799,7 +3799,7 @@ function ambientStartRecording(seq){
         loudFrames++; lastLoud=now;
         if(loudFrames>=2 && !spokeAt){ spokeAt=now; ambientSetUI('hearing','Estou te ouvindo... pode falar!'); }
       }
-      if(spokeAt && now-lastLoud>1500 && now-startedAt>900) finish(true);
+      if(spokeAt && now-lastLoud>750 && now-startedAt>900) finish(true);
       else if(!spokeAt && now-startedAt>18000) finish(false);
       else if(now-startedAt>30000) finish(!!spokeAt);
     }, 100);
@@ -3817,7 +3817,7 @@ function ambientTranscribe(blob, seq){
   reader.onload=function(){
     var b64=String(reader.result||'').split(',')[1]||'';
     var ctrl=(window.AbortController ? new AbortController() : null);
-    var timer=ctrl ? setTimeout(function(){ try{ctrl.abort();}catch(e){} }, 20000) : null;
+    var timer=ctrl ? setTimeout(function(){ try{ctrl.abort();}catch(e){} }, 9000) : null;
     fetch(BARA_API+'/api/ouvir',{method:'POST',headers:{'Content-Type':'application/json'},
       body:JSON.stringify({audio:b64,mime:blob.type||'audio/webm'}),signal:ctrl?ctrl.signal:undefined})
     .then(function(r){ if(timer) clearTimeout(timer); return r.json().catch(function(){ return {ok:false}; }); })
@@ -3890,7 +3890,7 @@ function ambientDeliver(text){
   ambientSetUI('thinking','Você disse: “'+text+'”');
   ambientHandle(text).then(function(){
     Ambient.busy=false; Ambient.heardText='';
-    ambientSyncSoon(700);
+    ambientSyncSoon(250);
   }).catch(function(){
     Ambient.busy=false; Ambient.heardText='';
     ambientSetUI('error','Deu um probleminha aqui — já voltei a te ouvir.');
@@ -4091,7 +4091,7 @@ function ambientHandle(text){
     /* Quem já entrou pediu escuta sempre: liga ao abrir. Se o navegador
        exigir permissão, a barra mostra o toque necessário. */
     Ambient.enabled=true; Ambient.paused=false; ambientPrefSet('on');
-    ambientSyncSoon(700);
+    ambientSyncSoon(250);
   } else {
     Ambient.enabled=false; ambientSync();
   }
