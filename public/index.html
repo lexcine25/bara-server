@@ -241,6 +241,16 @@ body.auth-screen .ambient-bar{left:auto;right:14px;width:auto;max-width:none;mar
 body.auth-screen .ambient-copy{display:none}
 body.auth-screen .ambient-btn{width:52px;height:52px;min-width:52px;font-size:24px}
 body.auth-screen #authScreen{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+/* v3.0 — niveis de aprendizagem (Basico/Medio/Avancado) por idioma e matematica */
+.nivel-title{margin-top:16px;font-weight:900;font-size:15px}
+.nivel-row{display:flex;gap:8px;margin-top:8px}
+.nivel-btn{flex:1;background:#0a2e23;border:2px solid #1d6b52;border-radius:12px;padding:10px 4px;text-align:center;color:var(--ink);font-size:14px;font-weight:800;min-height:52px}
+.nivel-btn.on{border-color:var(--accent);background:var(--card2);box-shadow:0 0 0 3px rgba(46,229,157,.22)}
+.nivel-prog{margin-top:8px;font-size:13px;color:var(--mut);font-weight:700}
+.nivel-bar{height:10px;background:#0a2e23;border-radius:99px;overflow:hidden;margin-top:6px}
+.nivel-bar i{display:block;height:100%;background:var(--accent);transition:width .3s}
+.oferta-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}
+body.tv .nivel-btn{font-size:19px;padding:16px 6px}
 </style>
 </head>
 <body class="auth-screen">
@@ -306,6 +316,18 @@ body.auth-screen #authScreen{padding-bottom:calc(96px + env(safe-area-inset-bott
     <button type="button" class="lang" data-lang="fr">🇫🇷 Francês</button>
     <button type="button" class="lang" data-lang="it">🇮🇹 Italiano</button>
   </div>
+  <div class="nivel-title">🎓 Nível de aprendizagem</div>
+  <div class="nivel-row" id="nivelRow">
+    <button type="button" class="nivel-btn on" data-nivel="basico">🌱 Básico</button>
+    <button type="button" class="nivel-btn" data-nivel="medio">📘 Médio</button>
+    <button type="button" class="nivel-btn" data-nivel="avancado">🚀 Avançado</button>
+  </div>
+  <div class="nivel-prog" id="nivelProgText"></div>
+  <div class="nivel-bar"><i id="nivelProgBar" style="width:0%"></i></div>
+  <div class="oferta-row hidden" id="ofertaRowHome">
+    <button class="btn small" id="ofertaBtnHome" type="button">⬆️ Subir de nível</button>
+    <button class="btn small ghost" id="ofertaDepoisHome" type="button">Continuar neste nível</button>
+  </div>
   <button class="modecard" data-mode="ask" type="button"><span class="ic">❓</span><span><b>Perguntas da Bara</b><span>Eu pergunto uma palavra, você responde falando. +10 XP por acerto.</span></span></button>
   <button class="modecard" data-mode="chat" type="button"><span class="ic">💬</span><span><b>Conversa guiada</b><span>Eu conduzo a conversa com perguntas, você responde falando.</span></span></button>
   <button class="modecard" data-mode="free" type="button"><span class="ic">🗣️</span><span><b>Conversar com a Bara</b><span>Fale qualquer coisa e eu respondo, corrijo e converso com você. +5 XP por troca.</span></span></button>
@@ -325,14 +347,15 @@ body.auth-screen #authScreen{padding-bottom:calc(96px + env(safe-area-inset-bott
     <span class="pill">🏆 Nível <b id="mathLvlPill">1</b></span>
   </div>
   <button class="btn" id="mathSolveBtn" type="button">Resolver um problema falando</button>
-  <h2 style="margin-top:18px">Sua idade</h2>
-  <div class="langs" id="mathLevelRow">
-    <button type="button" class="lang on" data-mlevel="kid">🧒 Criança<small> 6 a 9 anos</small></button>
-    <button type="button" class="lang" data-mlevel="junior">🧑 Júnior<small> 10 a 12 anos</small></button>
-    <button type="button" class="lang" data-mlevel="teen">🧑‍🎓 Teen<small> 13 a 17 anos</small></button>
-    <button type="button" class="lang" data-mlevel="adult">👨 Adulto<small> 18 anos ou mais</small></button>
+  <h2 style="margin-top:18px">🎓 Nível de matemática</h2>
+  <div class="nivel-row" id="mathLevelRow">
+    <button type="button" class="nivel-btn on" data-mnivel="basico">🌱 Básico</button>
+    <button type="button" class="nivel-btn" data-mnivel="medio">📘 Médio</button>
+    <button type="button" class="nivel-btn" data-mnivel="avancado">🚀 Avançado</button>
   </div>
-  <p class="note center"><b id="mathLevelName">Criança</b> — <span id="mathLevelDesc"></span></p>
+  <p class="note center"><b id="mathLevelName">🌱 Básico</b> — <span id="mathLevelDesc"></span></p>
+  <div class="nivel-prog" id="mathNivelProgText"></div>
+  <div class="nivel-bar"><i id="mathNivelProgBar" style="width:0%"></i></div>
   <h2 style="margin-top:18px">Assuntos</h2>
   <div id="mathTopicList"></div>
   <button class="btn ghost" id="mathBack" type="button">Voltar ao início</button>
@@ -347,12 +370,17 @@ body.auth-screen #authScreen{padding-bottom:calc(96px + env(safe-area-inset-bott
     <span class="pill">✅ <b id="scoreOk">0</b> acertos</span>
     <span class="pill">❌ <b id="scoreErr">0</b> erros</span>
     <span class="pill">⭐ <b id="scoreXp">0</b> XP</span>
+    <span class="pill" id="stageNivel">🌱 Básico</span>
   </div>
   <div class="progress"><i id="stageProg" style="width:0%"></i></div>
   <div class="bara-wrap">
   <img class="bara-img" id="stageBara" data-bara alt="Bara, a capivara">
   </div>
   <div class="bubble" id="stageBubble">Preparando...</div>
+  <div class="oferta-row hidden" id="ofertaRowStage" style="justify-content:center">
+    <button class="btn small" id="ofertaBtnStage" type="button">⬆️ Subir de nível</button>
+    <button class="btn small ghost" id="ofertaDepoisStage" type="button">Continuar neste nível</button>
+  </div>
   <div class="mathresult hidden" id="mathResult"></div>
   <div class="bigerr" id="stageBigErr"></div>
   <div class="status" id="stageStatus"></div>
@@ -397,7 +425,7 @@ body.auth-screen #authScreen{padding-bottom:calc(96px + env(safe-area-inset-bott
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.8 build entrada-sem-cobrir-1</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.0 build niveis-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -757,27 +785,53 @@ var LANGS = {
   fr:{name:'francês', flag:'🇫🇷', tts:'fr-FR', rec:'fr-FR'},
   it:{name:'italiano', flag:'🇮🇹', tts:'it-IT', rec:'it-IT'}
 };
-/* VOCAB: [palavra no idioma, português, [aceitos extras]] */
-var VOCAB = {
-en:[['butterfly','borboleta',['borboleta']],['fly','voar',['voar','mosca']],['dog','cachorro',[]],['cat','gato',[]],['house','casa',[]],['water','água',[]],['sun','sol',[]],['moon','lua',[]],['book','livro',[]],['car','carro',[]],['tree','árvore',[]],['bird','pássaro',['passaro']],['fish','peixe',[]],['apple','maçã',['maca']],['bread','pão',['pao']],['milk','leite',[]],['school','escola',[]],['friend','amigo',['amiga']],['happy','feliz',[]],['love','amor',[]],['run','correr',[]],['eat','comer',[]],['sleep','dormir',[]],['music','música',['musica']]],
-es:[['mariposa','borboleta',[]],['perro','cachorro',[]],['gato','gato',[]],['casa','casa',[]],['agua','água',[]],['sol','sol',[]],['luna','lua',[]],['libro','livro',[]],['coche','carro',[]],['árbol','árvore',['arbol']],['pájaro','pássaro',['pajaro','passaro']],['pez','peixe',[]],['manzana','maçã',['maca']],['pan','pão',['pao']],['leche','leite',[]],['escuela','escola',[]],['amigo','amigo',['amiga']],['feliz','feliz',[]],['amor','amor',[]],['volar','voar',[]],['correr','correr',[]],['comer','comer',[]],['dormir','dormir',[]],['música','música',['musica']]],
-fr:[['papillon','borboleta',[]],['chien','cachorro',[]],['chat','gato',[]],['maison','casa',[]],['eau','água',[]],['soleil','sol',[]],['lune','lua',[]],['livre','livro',[]],['voiture','carro',[]],['arbre','árvore',[]],['oiseau','pássaro',['passaro']],['poisson','peixe',[]],['pomme','maçã',['maca']],['pain','pão',['pao']],['lait','leite',[]],['école','escola',['ecole']],['ami','amigo',['amiga']],['heureux','feliz',[]],['amour','amor',[]],['voler','voar',[]],['courir','correr',[]],['manger','comer',[]],['dormir','dormir',[]],['musique','música',['musica']]],
-it:[['farfalla','borboleta',[]],['cane','cachorro',[]],['gatto','gato',[]],['casa','casa',[]],['acqua','água',[]],['sole','sol',[]],['luna','lua',[]],['libro','livro',[]],['macchina','carro',[]],['albero','árvore',[]],['uccello','pássaro',['passaro']],['pesce','peixe',[]],['mela','maçã',['maca']],['pane','pão',['pao']],['latte','leite',[]],['scuola','escola',[]],['amico','amigo',['amiga']],['felice','feliz',[]],['amore','amor',[]],['volare','voar',[]],['correre','correr',[]],['mangiare','comer',[]],['dormire','dormir',[]],['musica','música',['musica']]]
+/* ===== v3.0 — NIVEIS DE APRENDIZAGEM (pedido do Alex, 2026-12-20) =====
+   O ingles estava avancado demais para comecar: agora as QUATRO linguas
+   (ingles EUA, espanhol, frances, italiano) e a MATEMATICA tem nivel
+   Basico / Medio / Avancado, escolhido pela pessoa, guardado por idioma
+   (padrao Basico). Conteudo fiel ao nivel, conferido item a item:
+   Basico = saudacoes, numeros, cores, familia, comida, animais, escola,
+   verbos comuns e frases curtissimas; Medio = dia a dia completo,
+   ontem/amanha, viagem em familia, compras, tempo, escola/trabalho leve;
+   Avancado = expressoes/idioms e vocabulario abstrato, nada trivial.
+   Publico: criancas de 8 anos para cima E adultos — linguagem gentil e
+   clara para todas as idades, sem temas adultos (sem alcool, romance ou
+   negocios complexos). As armadilhas antigas com palavroes sairam. */
+var NIVEIS = [
+  {id:'basico', nome:'Básico', icone:'🌱', desc:'Para começar do zero: palavras e frases curtinhas do dia a dia.'},
+  {id:'medio', nome:'Médio', icone:'📘', desc:'Frases completas do dia a dia, viagem, compras e passado/futuro.'},
+  {id:'avancado', nome:'Avançado', icone:'🚀', desc:'Expressões, idioms e vocabulário rico para quem já domina.'}
+];
+var NIVEL_META = 15; /* acertos no nivel para a Bara oferecer subir */
+/* VOCAB_NIVEL: [palavra/frase no idioma, português, [aceitos extras]] */
+var VOCAB_NIVEL = {
+en:{basico:[["hello", "olá", ["ola", "oi"]],["thank you", "obrigado", ["obrigada"]],["please", "por favor", []],["goodbye", "tchau", ["adeus"]],["good morning", "bom dia", []],["yes", "sim", []],["no", "não", ["nao"]],["one", "um", []],["two", "dois", []],["three", "três", ["tres"]],["four", "quatro", []],["five", "cinco", []],["red", "vermelho", []],["blue", "azul", []],["green", "verde", []],["yellow", "amarelo", []],["mother", "mãe", ["mae"]],["father", "pai", []],["sister", "irmã", ["irma"]],["brother", "irmão", ["irmao"]],["dog", "cachorro", []],["cat", "gato", []],["bird", "pássaro", ["passaro"]],["fish", "peixe", []],["water", "água", ["agua"]],["bread", "pão", ["pao"]],["apple", "maçã", ["maca"]],["milk", "leite", []],["house", "casa", []],["school", "escola", []],["book", "livro", []],["sun", "sol", []],["moon", "lua", []],["friend", "amigo", ["amiga"]],["happy", "feliz", []],["eat", "comer", []],["sleep", "dormir", []]],medio:[["butterfly", "borboleta", []],["fly", "voar", []],["yesterday", "ontem", []],["tomorrow", "amanhã", ["amanha"]],["week", "semana", []],["breakfast", "café da manhã", ["cafe da manha"]],["lunch", "almoço", ["almoco"]],["dinner", "jantar", []],["cheese", "queijo", []],["chicken", "frango", []],["rice", "arroz", []],["ticket", "passagem", ["ingresso"]],["map", "mapa", []],["beach", "praia", []],["bus", "ônibus", ["onibus"]],["market", "mercado", []],["price", "preço", ["preco"]],["cheap", "barato", []],["expensive", "caro", []],["weather", "tempo", ["clima"]],["rain", "chuva", []],["cold", "frio", []],["hot", "quente", []],["teacher", "professor", ["professora"]],["homework", "lição de casa", ["licao de casa", "tarefa"]],["computer", "computador", []],["phone", "telefone", ["celular"]],["mountain", "montanha", []],["library", "biblioteca", []],["I am hungry", "estou com fome", ["tô com fome", "to com fome"]],["how much is it", "quanto custa", []],["see you tomorrow", "até amanhã", ["ate amanha"]]],avancado:[["piece of cake", "moleza", ["muito fácil", "muito facil"]],["break the ice", "quebrar o gelo", []],["once in a blue moon", "de vez em nunca", []],["under the weather", "meio doente", ["indisposto", "indisposta"]],["hit the books", "cair nos estudos", ["estudar de verdade"]],["cost an arm and a leg", "custar os olhos da cara", ["muito caro"]],["spill the beans", "contar o segredo", []],["raining cats and dogs", "chovendo muito", ["chovendo canivetes"]],["environment", "meio ambiente", []],["knowledge", "conhecimento", []],["challenge", "desafio", []],["improve", "melhorar", []],["decision", "decisão", ["decisao"]],["opportunity", "oportunidade", []],["neighbor", "vizinho", ["vizinha"]],["journey", "jornada", ["longa viagem"]],["although", "embora", []],["however", "no entanto", []],["achieve", "alcançar", ["alcancar", "conseguir"]],["develop", "desenvolver", []],["advantage", "vantagem", []],["souvenir", "lembrança", ["lembranca"]],["childhood", "infância", ["infancia"]],["memory", "memória", ["memoria", "lembrança", "lembranca"]],["opinion", "opinião", ["opiniao"]],["in charge of", "responsável por", ["responsavel por"]],["take care of", "cuidar de", []]]},
+es:{basico:[["hola", "olá", ["ola", "oi"]],["gracias", "obrigado", ["obrigada"]],["por favor", "por favor", []],["adiós", "tchau", ["adeus"]],["buenos días", "bom dia", []],["sí", "sim", []],["no", "não", ["nao"]],["uno", "um", []],["dos", "dois", []],["tres", "três", ["tres"]],["cuatro", "quatro", []],["cinco", "cinco", []],["rojo", "vermelho", []],["azul", "azul", []],["verde", "verde", []],["amarillo", "amarelo", []],["madre", "mãe", ["mae"]],["padre", "pai", []],["hermana", "irmã", ["irma"]],["hermano", "irmão", ["irmao"]],["perro", "cachorro", []],["gato", "gato", []],["pájaro", "pássaro", ["passaro"]],["pez", "peixe", []],["agua", "água", ["agua"]],["pan", "pão", ["pao"]],["manzana", "maçã", ["maca"]],["leche", "leite", []],["casa", "casa", []],["escuela", "escola", []],["libro", "livro", []],["sol", "sol", []],["luna", "lua", []],["amigo", "amigo", ["amiga"]],["feliz", "feliz", []],["comer", "comer", []],["dormir", "dormir", []]],medio:[["mariposa", "borboleta", []],["volar", "voar", []],["ayer", "ontem", []],["mañana", "amanhã", ["amanha", "manhã", "manha"]],["semana", "semana", []],["desayuno", "café da manhã", ["cafe da manha"]],["almuerzo", "almoço", ["almoco"]],["cena", "jantar", []],["queso", "queijo", []],["pollo", "frango", []],["arroz", "arroz", []],["billete", "passagem", ["ingresso"]],["mapa", "mapa", []],["playa", "praia", []],["autobús", "ônibus", ["onibus"]],["mercado", "mercado", []],["precio", "preço", ["preco"]],["barato", "barato", []],["caro", "caro", []],["tiempo", "tempo", ["clima"]],["lluvia", "chuva", []],["frío", "frio", []],["calor", "calor", ["quente"]],["profesor", "professor", ["professora"]],["tarea", "lição de casa", ["licao de casa", "tarefa"]],["computadora", "computador", []],["teléfono", "telefone", ["celular"]],["montaña", "montanha", []],["biblioteca", "biblioteca", []],["tengo hambre", "estou com fome", ["tô com fome", "to com fome"]],["¿cuánto cuesta?", "quanto custa", []],["hasta mañana", "até amanhã", ["ate amanha"]]],avancado:[["pan comido", "moleza", ["muito fácil", "muito facil"]],["romper el hielo", "quebrar o gelo", []],["estar en las nubes", "estar distraído", ["estar distraida", "no mundo da lua"]],["costar un ojo de la cara", "custar os olhos da cara", ["muito caro"]],["meter la pata", "pisar na bola", ["cometer um erro"]],["estar hecho polvo", "estar exausto", ["estar exausta", "muito cansado", "muito cansada"]],["ponerse las pilas", "se animar", ["agir", "se mexer"]],["no tener pelos en la lengua", "falar sem rodeios", ["falar direto"]],["medio ambiente", "meio ambiente", []],["conocimiento", "conhecimento", []],["desafío", "desafio", []],["mejorar", "melhorar", []],["decisión", "decisão", ["decisao"]],["oportunidad", "oportunidade", []],["vecino", "vizinho", ["vizinha"]],["travesía", "travessia", []],["aunque", "embora", []],["sin embargo", "no entanto", []],["lograr", "conseguir", ["alcançar", "alcancar"]],["desarrollar", "desenvolver", []],["ventaja", "vantagem", []],["recuerdo", "lembrança", ["lembranca"]],["infancia", "infância", ["infancia"]],["memoria", "memória", ["memoria"]],["opinión", "opinião", ["opiniao"]],["encargarse de", "ficar responsável por", ["responsável por", "responsavel por"]],["ojalá", "tomara", ["quem dera"]]]},
+fr:{basico:[["bonjour", "olá", ["ola", "bom dia"]],["merci", "obrigado", ["obrigada"]],["s'il vous plaît", "por favor", []],["au revoir", "tchau", ["adeus"]],["oui", "sim", []],["non", "não", ["nao"]],["un", "um", []],["deux", "dois", []],["trois", "três", ["tres"]],["quatre", "quatro", []],["cinq", "cinco", []],["rouge", "vermelho", []],["bleu", "azul", []],["vert", "verde", []],["jaune", "amarelo", []],["mère", "mãe", ["mae"]],["père", "pai", []],["sœur", "irmã", ["irma"]],["frère", "irmão", ["irmao"]],["chien", "cachorro", []],["chat", "gato", []],["oiseau", "pássaro", ["passaro"]],["poisson", "peixe", []],["eau", "água", ["agua"]],["pain", "pão", ["pao"]],["pomme", "maçã", ["maca"]],["lait", "leite", []],["maison", "casa", []],["école", "escola", []],["livre", "livro", []],["soleil", "sol", []],["lune", "lua", []],["ami", "amigo", ["amiga"]],["heureux", "feliz", []],["manger", "comer", []],["dormir", "dormir", []]],medio:[["papillon", "borboleta", []],["voler", "voar", []],["hier", "ontem", []],["demain", "amanhã", ["amanha"]],["semaine", "semana", []],["petit déjeuner", "café da manhã", ["cafe da manha"]],["déjeuner", "almoço", ["almoco"]],["dîner", "jantar", []],["fromage", "queijo", []],["poulet", "frango", []],["riz", "arroz", []],["billet", "passagem", ["ingresso"]],["carte", "mapa", ["cartão", "cartao"]],["plage", "praia", []],["bus", "ônibus", ["onibus"]],["marché", "mercado", []],["prix", "preço", ["preco"]],["pas cher", "barato", []],["cher", "caro", []],["le temps", "tempo", ["clima"]],["pluie", "chuva", []],["froid", "frio", []],["chaud", "quente", []],["professeur", "professor", ["professora"]],["devoirs", "lição de casa", ["licao de casa", "tarefa"]],["ordinateur", "computador", []],["téléphone", "telefone", ["celular"]],["montagne", "montanha", []],["bibliothèque", "biblioteca", []],["j'ai faim", "estou com fome", ["tô com fome", "to com fome"]],["combien ça coûte", "quanto custa", []],["à demain", "até amanhã", ["ate amanha"]]],avancado:[["c'est du gâteau", "moleza", ["muito fácil", "muito facil"]],["briser la glace", "quebrar o gelo", []],["coûter les yeux de la tête", "custar os olhos da cara", ["muito caro"]],["avoir la tête dans les nuages", "estar distraído", ["estar distraida", "no mundo da lua"]],["mettre les pieds dans le plat", "pisar na bola", ["falar o que não devia", "falar o que nao devia"]],["être crevé", "estar exausto", ["estar exausta", "muito cansado", "muito cansada"]],["apprendre par cœur", "decorar", ["aprender de cor"]],["en revanche", "por outro lado", ["em compensação", "em compensacao"]],["environnement", "meio ambiente", []],["connaissance", "conhecimento", []],["défi", "desafio", []],["améliorer", "melhorar", []],["décision", "decisão", ["decisao"]],["occasion", "oportunidade", ["chance"]],["voisin", "vizinho", ["vizinha"]],["périple", "longa viagem", ["jornada"]],["bien que", "embora", []],["cependant", "no entanto", []],["réussir", "conseguir", ["ter sucesso"]],["développer", "desenvolver", []],["avantage", "vantagem", []],["souvenir", "lembrança", ["lembranca"]],["enfance", "infância", ["infancia"]],["mémoire", "memória", ["memoria"]],["opinion", "opinião", ["opiniao"]],["s'occuper de", "cuidar de", ["ficar responsável por", "ficar responsavel por"]],["profiter de", "aproveitar", []]]},
+it:{basico:[["ciao", "olá", ["ola", "oi", "tchau"]],["grazie", "obrigado", ["obrigada"]],["per favore", "por favor", []],["arrivederci", "tchau", ["adeus"]],["buongiorno", "bom dia", []],["sì", "sim", []],["no", "não", ["nao"]],["uno", "um", []],["due", "dois", []],["tre", "três", ["tres"]],["quattro", "quatro", []],["cinque", "cinco", []],["rosso", "vermelho", []],["blu", "azul", []],["verde", "verde", []],["giallo", "amarelo", []],["madre", "mãe", ["mae"]],["padre", "pai", []],["sorella", "irmã", ["irma"]],["fratello", "irmão", ["irmao"]],["cane", "cachorro", []],["gatto", "gato", []],["uccello", "pássaro", ["passaro"]],["pesce", "peixe", []],["acqua", "água", ["agua"]],["pane", "pão", ["pao"]],["mela", "maçã", ["maca"]],["latte", "leite", []],["casa", "casa", []],["scuola", "escola", []],["libro", "livro", []],["sole", "sol", []],["luna", "lua", []],["amico", "amigo", ["amiga"]],["felice", "feliz", []],["mangiare", "comer", []],["dormire", "dormir", []]],medio:[["farfalla", "borboleta", []],["volare", "voar", []],["ieri", "ontem", []],["domani", "amanhã", ["amanha"]],["settimana", "semana", []],["colazione", "café da manhã", ["cafe da manha"]],["pranzo", "almoço", ["almoco"]],["cena", "jantar", []],["formaggio", "queijo", []],["pollo", "frango", []],["riso", "arroz", []],["biglietto", "passagem", ["ingresso"]],["mappa", "mapa", []],["spiaggia", "praia", []],["autobus", "ônibus", ["onibus"]],["mercato", "mercado", []],["prezzo", "preço", ["preco"]],["economico", "barato", []],["caro", "caro", []],["tempo", "tempo", ["clima"]],["pioggia", "chuva", []],["freddo", "frio", []],["caldo", "quente", []],["insegnante", "professor", ["professora"]],["compiti", "lição de casa", ["licao de casa", "tarefa"]],["computer", "computador", []],["telefono", "telefone", ["celular"]],["montagna", "montanha", []],["biblioteca", "biblioteca", []],["ho fame", "estou com fome", ["tô com fome", "to com fome"]],["quanto costa", "quanto custa", []],["a domani", "até amanhã", ["ate amanha"]]],avancado:[["un gioco da ragazzi", "moleza", ["muito fácil", "muito facil"]],["rompere il ghiaccio", "quebrar o gelo", []],["costare un occhio della testa", "custar os olhos da cara", ["muito caro"]],["avere la testa tra le nuvole", "estar distraído", ["estar distraida", "no mundo da lua"]],["fare una gaffe", "pisar na bola", ["cometer um deslize"]],["essere a pezzi", "estar exausto", ["estar exausta", "muito cansado", "muito cansada"]],["a memoria", "de cor", ["decorado"]],["invece", "por outro lado", ["em vez disso"]],["ambiente", "meio ambiente", []],["conoscenza", "conhecimento", []],["sfida", "desafio", []],["migliorare", "melhorar", []],["decisione", "decisão", ["decisao"]],["opportunità", "oportunidade", []],["vicino", "vizinho", ["vizinha"]],["percorso", "percurso", ["trajeto"]],["sebbene", "embora", []],["tuttavia", "no entanto", []],["riuscire", "conseguir", []],["sviluppare", "desenvolver", []],["vantaggio", "vantagem", []],["ricordo", "lembrança", ["lembranca"]],["infanzia", "infância", ["infancia"]],["memoria", "memória", ["memoria"]],["opinione", "opinião", ["opiniao"]],["occuparsi di", "ficar responsável por", ["responsável por", "responsavel por"]],["approfittare di", "aproveitar", []],["magari", "tomara", ["quem dera"]]]},
 };
-/* CONVERSA GUIADA: [pergunta no idioma, palavras-chave esperadas, resposta sugerida em PT] */
-var CHAT = {
-en:[['What is your name?', ['my name is'], 'My name is Alex.'],['How are you today?', ['fine','good','great','well'], 'I am fine, thank you.'],['What do you like to eat?', ['pizza','rice','beans','meat','bread','fruit'], 'I like pizza.'],['Where do you live?', ['brazil','brasil','são paulo','sao paulo'], 'I live in Brazil.'],['What is your favorite color?', ['blue','green','red','yellow','black','white'], 'My favorite color is blue.'],['Do you like music?', ['yes','yeah'], 'Yes, I love music.'],['What time is it?', ['o\'clock','it is'], 'It is three o\'clock.'],['What do you do every day?', ['work','study','run','read','play'], 'I work every day.']],
-es:[['¿Cómo te llamas?', ['me llamo'], 'Me llamo Alex.'],['¿Cómo estás hoy?', ['bien','muy bien'], 'Estoy bien, gracias.'],['¿Qué te gusta comer?', ['pizza','arroz','carne','pan','fruta'], 'Me gusta la pizza.'],['¿Dónde vives?', ['brasil','são paulo','sao paulo'], 'Vivo en Brasil.'],['¿Cuál es tu color favorito?', ['azul','verde','rojo','amarillo'], 'Mi color favorito es el azul.'],['¿Te gusta la música?', ['sí','si','mucho'], 'Sí, me encanta la música.'],['¿Qué hora es?', ['son las','es la'], 'Son las tres.'],['¿Qué haces todos los días?', ['trabajo','estudio','corro','leo'], 'Trabajo todos los días.']],
-fr:[['Comment tu t\'appelles?', ['je m\'appelle'], 'Je m\'appelle Alex.'],['Comment vas-tu aujourd\'hui?', ['bien','très bien'], 'Je vais bien, merci.'],['Qu\'est-ce que tu aimes manger?', ['pizza','riz','viande','pain','fruit'], 'J\'aime la pizza.'],['Où habites-tu?', ['brésil','bresil','são paulo','sao paulo'], 'J\'habite au Brésil.'],['Quelle est ta couleur préférée?', ['bleu','vert','rouge','jaune'], 'Ma couleur préférée est le bleu.'],['Tu aimes la musique?', ['oui','beaucoup'], 'Oui, j\'adore la musique.'],['Quelle heure est-il?', ['il est'], 'Il est trois heures.'],['Que fais-tu tous les jours?', ['je travaille','j\'étudie','je cours'], 'Je travaille tous les jours.']],
-it:[['Come ti chiami?', ['mi chiamo'], 'Mi chiamo Alex.'],['Come stai oggi?', ['bene','molto bene'], 'Sto bene, grazie.'],['Cosa ti piace mangiare?', ['pizza','riso','carne','pane','frutta'], 'Mi piace la pizza.'],['Dove vivi?', ['brasile','brasil','são paulo','sao paulo'], 'Vivo in Brasile.'],['Qual è il tuo colore preferito?', ['blu','verde','rosso','giallo'], 'Il mio colore preferito è il blu.'],['Ti piace la musica?', ['sì','si','molto'], 'Sì, mi piace molto la musica.'],['Che ore sono?', ['sono le','è l\'una'], 'Sono le tre.'],['Cosa fai ogni giorno?', ['lavoro','studio','corro','leggo'], 'Lavoro ogni giorno.']]
+/* CHAT_NIVEL: [pergunta no idioma, palavras-chave esperadas, resposta sugerida] */
+var CHAT_NIVEL = {
+en:{basico:[["What is your name?", ["my name is", "i am"], "My name is Alex."],["How are you today?", ["fine", "good", "great", "well", "happy"], "I am fine, thank you."],["What is your favorite color?", ["blue", "green", "red", "yellow", "black", "white", "pink"], "My favorite color is blue."],["Do you like music?", ["yes", "yeah", "no"], "Yes, I love music."],["What do you like to eat?", ["pizza", "rice", "beans", "bread", "fruit", "apple"], "I like pizza."],["Where do you live?", ["brazil", "brasil", "in"], "I live in Brazil."],["How old are you?", ["years old", "i am"], "I am ten years old."],["Do you have a pet?", ["yes", "no", "dog", "cat"], "Yes, I have a dog."],["Can you swim?", ["yes", "no", "i can"], "Yes, I can swim."]],medio:[["What time is it?", ["o'clock", "it is"], "It is three o'clock."],["What do you do every day?", ["work", "study", "run", "read", "play", "school"], "I study and play every day."],["What did you do yesterday?", ["went", "played", "studied", "watched", "worked", "visited"], "Yesterday I played soccer with my friends."],["What will you do tomorrow?", ["will", "go", "play", "study", "visit"], "Tomorrow I will visit my family."],["How do you go to school?", ["bus", "car", "walk", "bike"], "I go to school by bus."],["How is the weather today?", ["sunny", "raining", "cold", "hot", "cloudy"], "Today it is sunny and warm."],["What do you want to buy at the market?", ["want", "book", "toy", "fruit", "bread"], "I want to buy fruit and bread."],["What sport do you play?", ["soccer", "football", "volleyball", "swim", "run", "basketball"], "I play soccer on weekends."],["Tell me about your family.", ["mother", "father", "sister", "brother", "family"], "My family is small and happy."]],avancado:[["Why is it important to protect nature?", ["because", "trees", "animals", "planet", "future"], "We must protect nature because animals and trees keep our planet healthy."],["If you could travel anywhere, where would you go?", ["would", "go", "visit", "travel"], "If I could travel anywhere, I would visit the mountains with my family."],["Tell me about a challenge you overcame.", ["difficult", "learned", "tried", "challenge", "hard"], "It was difficult, but I tried every day and learned a lot."],["How has technology changed school?", ["computer", "internet", "phone", "study", "learn"], "Technology helps us study with computers and learn from anywhere."],["If you could invent something, what would it be?", ["would", "invent", "help", "machine"], "I would invent a machine that helps clean the ocean."],["What is your opinion about homework?", ["think", "because", "important", "practice"], "I think homework is important because practice makes us better."],["What are your plans for the future?", ["want", "will", "study", "dream", "future"], "In the future, I want to study hard and travel with my family."],["Tell me a story about a trip or a friend.", ["went", "friend", "trip", "day", "fun"], "Last year I went on a trip with my friend and we had a lot of fun."]]},
+es:{basico:[["¿Cómo te llamas?", ["me llamo", "soy"], "Me llamo Alex."],["¿Cómo estás hoy?", ["bien", "muy bien", "feliz"], "Estoy bien, gracias."],["¿Cuál es tu color favorito?", ["azul", "verde", "rojo", "amarillo", "negro", "blanco", "rosa"], "Mi color favorito es el azul."],["¿Te gusta la música?", ["sí", "si", "mucho", "no"], "Sí, me encanta la música."],["¿Qué te gusta comer?", ["pizza", "arroz", "carne", "pan", "fruta", "manzana"], "Me gusta la pizza."],["¿Dónde vives?", ["brasil", "vivo en"], "Vivo en Brasil."],["¿Cuántos años tienes?", ["años", "tengo"], "Tengo diez años."],["¿Tienes una mascota?", ["sí", "si", "no", "perro", "gato"], "Sí, tengo un perro."],["¿Sabes nadar?", ["sí", "si", "no", "sé"], "Sí, sé nadar."]],medio:[["¿Qué hora es?", ["son las", "es la"], "Son las tres."],["¿Qué haces todos los días?", ["trabajo", "estudio", "corro", "leo", "juego", "escuela"], "Estudio y juego todos los días."],["¿Qué hiciste ayer?", ["fui", "jugué", "estudié", "vi", "trabajé", "visité"], "Ayer jugué al fútbol con mis amigos."],["¿Qué harás mañana?", ["voy a", "iré", "jugaré", "estudiaré", "visitaré"], "Mañana voy a visitar a mi familia."],["¿Cómo vas a la escuela?", ["autobús", "coche", "caminando", "bicicleta"], "Voy a la escuela en autobús."],["¿Cómo está el tiempo hoy?", ["soleado", "lluvia", "frío", "calor", "nublado"], "Hoy está soleado y hace calor."],["¿Qué quieres comprar en el mercado?", ["quiero", "libro", "juguete", "fruta", "pan"], "Quiero comprar fruta y pan."],["¿Qué deporte practicas?", ["fútbol", "voleibol", "nado", "corro", "baloncesto"], "Juego al fútbol los fines de semana."],["Cuéntame de tu familia.", ["madre", "padre", "hermana", "hermano", "familia"], "Mi familia es pequeña y feliz."]],avancado:[["¿Por qué es importante proteger la naturaleza?", ["porque", "árboles", "animales", "planeta", "futuro"], "Debemos proteger la naturaleza porque los animales y los árboles cuidan nuestro planeta."],["Si pudieras viajar a cualquier lugar, ¿adónde irías?", ["iría", "visitaría", "viajaría"], "Si pudiera viajar a cualquier lugar, visitaría las montañas con mi familia."],["Cuéntame un desafío que superaste.", ["difícil", "aprendí", "intenté", "desafío"], "Fue difícil, pero lo intenté cada día y aprendí mucho."],["¿Cómo ha cambiado la tecnología la escuela?", ["computadora", "internet", "teléfono", "estudiar", "aprender"], "La tecnología nos ayuda a estudiar con computadoras y aprender desde cualquier lugar."],["Si pudieras inventar algo, ¿qué sería?", ["inventaría", "ayudar", "máquina"], "Inventaría una máquina que ayude a limpiar el océano."],["¿Cuál es tu opinión sobre la tarea?", ["pienso", "porque", "importante", "practicar"], "Pienso que la tarea es importante porque practicar nos hace mejores."],["¿Cuáles son tus planes para el futuro?", ["quiero", "estudiar", "sueño", "futuro"], "En el futuro quiero estudiar mucho y viajar con mi familia."],["Cuéntame una historia de un viaje o de un amigo.", ["fui", "amigo", "viaje", "día", "divertido"], "El año pasado fui de viaje con mi amigo y nos divertimos mucho."]]},
+fr:{basico:[["Comment tu t'appelles?", ["je m'appelle", "je suis"], "Je m'appelle Alex."],["Comment vas-tu aujourd'hui?", ["bien", "très bien", "heureux", "heureuse"], "Je vais bien, merci."],["Quelle est ta couleur préférée?", ["bleu", "vert", "rouge", "jaune", "noir", "blanc", "rose"], "Ma couleur préférée est le bleu."],["Tu aimes la musique?", ["oui", "beaucoup", "non"], "Oui, j'adore la musique."],["Qu'est-ce que tu aimes manger?", ["pizza", "riz", "viande", "pain", "fruit", "pomme"], "J'aime la pizza."],["Où habites-tu?", ["brésil", "bresil", "j'habite"], "J'habite au Brésil."],["Quel âge as-tu?", ["ans", "j'ai"], "J'ai dix ans."],["Tu as un animal?", ["oui", "non", "chien", "chat"], "Oui, j'ai un chien."],["Tu sais nager?", ["oui", "non", "je sais"], "Oui, je sais nager."]],medio:[["Quelle heure est-il?", ["il est"], "Il est trois heures."],["Que fais-tu tous les jours?", ["je travaille", "j'étudie", "je cours", "je lis", "je joue", "école"], "J'étudie et je joue tous les jours."],["Qu'as-tu fait hier?", ["je suis allé", "j'ai joué", "j'ai étudié", "j'ai regardé", "j'ai visité"], "Hier, j'ai joué au football avec mes amis."],["Que feras-tu demain?", ["je vais", "j'irai", "je jouerai", "je visiterai"], "Demain, je vais visiter ma famille."],["Comment vas-tu à l'école?", ["bus", "voiture", "à pied", "vélo"], "Je vais à l'école en bus."],["Quel temps fait-il aujourd'hui?", ["soleil", "pluie", "froid", "chaud", "nuageux"], "Aujourd'hui, il fait soleil et chaud."],["Que veux-tu acheter au marché?", ["je veux", "livre", "jouet", "fruit", "pain"], "Je veux acheter des fruits et du pain."],["Quel sport pratiques-tu?", ["football", "volley", "natation", "course", "basket"], "Je joue au football le week-end."],["Parle-moi de ta famille.", ["mère", "père", "sœur", "frère", "famille"], "Ma famille est petite et heureuse."]],avancado:[["Pourquoi est-il important de protéger la nature?", ["parce que", "arbres", "animaux", "planète", "avenir"], "Nous devons protéger la nature parce que les animaux et les arbres gardent notre planète en bonne santé."],["Si tu pouvais voyager n'importe où, où irais-tu?", ["j'irais", "je visiterais", "je voyagerais"], "Si je pouvais voyager n'importe où, je visiterais les montagnes avec ma famille."],["Raconte-moi un défi que tu as relevé.", ["difficile", "j'ai appris", "j'ai essayé", "défi"], "C'était difficile, mais j'ai essayé chaque jour et j'ai beaucoup appris."],["Comment la technologie a-t-elle changé l'école?", ["ordinateur", "internet", "téléphone", "étudier", "apprendre"], "La technologie nous aide à étudier avec des ordinateurs et à apprendre de partout."],["Si tu pouvais inventer quelque chose, ce serait quoi?", ["j'inventerais", "aider", "machine"], "J'inventerais une machine qui aide à nettoyer l'océan."],["Quelle est ton opinion sur les devoirs?", ["je pense", "parce que", "important", "pratiquer"], "Je pense que les devoirs sont importants parce que pratiquer nous rend meilleurs."],["Quels sont tes projets pour l'avenir?", ["je veux", "étudier", "rêve", "avenir"], "À l'avenir, je veux beaucoup étudier et voyager avec ma famille."],["Raconte-moi une histoire de voyage ou d'ami.", ["je suis allé", "ami", "voyage", "jour", "amusant"], "L'année dernière, je suis allé en voyage avec mon ami et nous nous sommes bien amusés."]]},
+it:{basico:[["Come ti chiami?", ["mi chiamo", "sono"], "Mi chiamo Alex."],["Come stai oggi?", ["bene", "molto bene", "felice"], "Sto bene, grazie."],["Qual è il tuo colore preferito?", ["blu", "verde", "rosso", "giallo", "nero", "bianco", "rosa"], "Il mio colore preferito è il blu."],["Ti piace la musica?", ["sì", "si", "molto", "no"], "Sì, mi piace molto la musica."],["Cosa ti piace mangiare?", ["pizza", "riso", "carne", "pane", "frutta", "mela"], "Mi piace la pizza."],["Dove vivi?", ["brasile", "vivo in"], "Vivo in Brasile."],["Quanti anni hai?", ["anni", "ho"], "Ho dieci anni."],["Hai un animale?", ["sì", "si", "no", "cane", "gatto"], "Sì, ho un cane."],["Sai nuotare?", ["sì", "si", "no", "so"], "Sì, so nuotare."]],medio:[["Che ore sono?", ["sono le", "è l'una"], "Sono le tre."],["Cosa fai ogni giorno?", ["lavoro", "studio", "corro", "leggo", "gioco", "scuola"], "Studio e gioco ogni giorno."],["Cosa hai fatto ieri?", ["sono andato", "ho giocato", "ho studiato", "ho guardato", "ho visitato"], "Ieri ho giocato a calcio con i miei amici."],["Cosa farai domani?", ["andrò", "giocherò", "studierò", "visiterò", "vado"], "Domani visiterò la mia famiglia."],["Come vai a scuola?", ["autobus", "macchina", "a piedi", "bicicletta"], "Vado a scuola in autobus."],["Com'è il tempo oggi?", ["sole", "pioggia", "freddo", "caldo", "nuvoloso"], "Oggi c'è il sole e fa caldo."],["Cosa vuoi comprare al mercato?", ["voglio", "libro", "giocattolo", "frutta", "pane"], "Voglio comprare frutta e pane."],["Che sport pratichi?", ["calcio", "pallavolo", "nuoto", "corsa", "basket"], "Gioco a calcio nel fine settimana."],["Raccontami della tua famiglia.", ["madre", "padre", "sorella", "fratello", "famiglia"], "La mia famiglia è piccola e felice."]],avancado:[["Perché è importante proteggere la natura?", ["perché", "alberi", "animali", "pianeta", "futuro"], "Dobbiamo proteggere la natura perché gli animali e gli alberi mantengono sano il nostro pianeta."],["Se potessi viaggiare ovunque, dove andresti?", ["andrei", "visiterei", "viaggerei"], "Se potessi viaggiare ovunque, visiterei le montagne con la mia famiglia."],["Raccontami una sfida che hai superato.", ["difficile", "ho imparato", "ho provato", "sfida"], "È stato difficile, ma ho provato ogni giorno e ho imparato molto."],["Come ha cambiato la tecnologia la scuola?", ["computer", "internet", "telefono", "studiare", "imparare"], "La tecnologia ci aiuta a studiare con i computer e a imparare da ovunque."],["Se potessi inventare qualcosa, cosa sarebbe?", ["inventerei", "aiutare", "macchina"], "Inventerei una macchina che aiuta a pulire l'oceano."],["Qual è la tua opinione sui compiti?", ["penso", "perché", "importante", "praticare"], "Penso che i compiti siano importanti perché praticare ci rende migliori."],["Quali sono i tuoi progetti per il futuro?", ["voglio", "studiare", "sogno", "futuro"], "In futuro voglio studiare molto e viaggiare con la mia famiglia."],["Raccontami una storia di un viaggio o di un amico.", ["sono andato", "amico", "viaggio", "giorno", "divertente"], "L'anno scorso sono andato in viaggio con il mio amico e ci siamo divertiti molto."]]},
 };
-/* ARMADILHAS: [frase certa, erro comum, explicação PT] */
-var TRAPS = {
-en:[['I\'m fine','I\'m fire','fine é "bem", fire é "fogo". Não diga que você está pegando fogo!'],['beach','bitch','beach é "praia", com som de "i" longo. A outra palavra é um xingamento!'],['sheet','shit','sheet é "lençol", com som de "i" longo. A outra é palavrão!'],['fork','fuck','fork é "garfo", com som de "or". A outra é palavrão!'],['peace','piss','peace é "paz". A outra é xixi!'],['sheep','ship','sheep é "ovelha", com som de "i" longo. Ship é "navio".'],['foot','food','foot é "pé". Food é "comida".'],['Wi-Fi','why five','Wi-Fi se diz "uái-fái", não "uai faive"!']],
-es:[['embarazada','embarrassed','embarazada é "grávida", não "envergonhada"!'],['éxito','exit','éxito é "sucesso". Exit, em inglês, é "saída"!'],['largo','large','largo é "comprido". Large, em inglês, é "grande"!'],['ropa','rope','ropa é "roupa". Rope, em inglês, é "corda"!'],['once','once','once é "onze", não "uma vez" em inglês!'],['sopa','soap','sopa é "sopa". Soap, em inglês, é "sabonete"!']],
-fr:[['pain','pain','pain é "pão". Em inglês, pain é "dor"!'],['chat','chat','chat é "gato". Em inglês, chat é "conversa"!'],['coin','coin','coin é "canto". Em inglês, coin é "moeda"!'],['blanc','blank','blanc é "branco". Em inglês, blank é "em branco"!'],['sale','sale','sale é "suja". Em inglês, sale é "promoção"!'],['bras','bras','bras é "braços". Em inglês, brass é "latão"!']],
-it:[['cane','cane','cane é "cachorro". Em inglês, cane é "bengala"!'],['gatto','gato','gatto é "gato". Em inglês, gato é um tipo de porta!'],['pane','pane','pane é "pão". Em inglês, pane é "vidro"!'],['latte','latte','latte é "leite". Em inglês, latte é "café com leite"!'],['burro','burro','burro é "manteiga"! E em português é outra coisa...'],['sale','sale','sale é "sal". Em inglês, sale é "promoção"!']]
+/* TRAPS_NIVEL: [certo, erro comum, explicação PT] */
+var TRAPS_NIVEL = {
+en:{basico:[["sheep", "ship", "sheep é \"ovelha\", com som de \"i\" longo. Ship é \"navio\"."],["foot", "food", "foot é \"pé\". Food é \"comida\"."],["three", "tree", "three é \"três\", com a língua entre os dentes. Tree é \"árvore\"."],["cat", "cut", "cat é \"gato\". Cut é \"cortar\"."],["bed", "bad", "bed é \"cama\". Bad é \"ruim\"."],["I'm fine", "I'm fire", "fine é \"bem\", fire é \"fogo\". Não diga que você está pegando fogo!"]],medio:[["live", "leave", "live é \"morar/viver\", com som curto. Leave é \"sair/ir embora\"."],["work", "walk", "work é \"trabalhar\". Walk é \"caminhar\"."],["cheap", "chip", "cheap é \"barato\", com som de \"i\" longo. Chip é \"batata frita de pacote\"."],["full", "fool", "full é \"cheio\". Fool é \"bobo\"."],["Wi-Fi", "why five", "Wi-Fi se diz \"uái-fái\", não \"uai faive\"!"],["heart", "hurt", "heart é \"coração\". Hurt é \"machucar/doer\"."]],avancado:[["through", "though", "through é \"através de\". Though é \"embora\" — sons bem diferentes!"],["thought", "though", "thought é \"pensou/pensamento\". Though é \"embora\"."],["comfortable", "comfort-able", "comfortable se fala \"câmf-tã-bol\", juntando as sílabas — nada de \"comfort-able\" devagar!"],["island", "is-land", "island é \"ilha\" e o \"s\" é mudo: fala-se \"ái-land\"."],["Wednesday", "wed-nes-day", "Wednesday é \"quarta-feira\" e se fala \"uénz-dei\", sem o primeiro \"d\"."],["queue", "cue", "queue é \"fila\" e se fala igual à letra Q: \"kiu\". Cue é \"deixa/sinal\"."]]},
+es:{basico:[["once", "once", "once é \"onze\", não \"uma vez\" em inglês!"],["sopa", "soap", "sopa é \"sopa\". Soap, em inglês, é \"sabonete\"!"],["pan", "pan", "pan é \"pão\". Em inglês, pan é \"frigideira\"!"],["red", "red", "red é \"rede\". Em inglês, red é \"vermelho\"!"],["pie", "pie", "pie é \"pé\". Em inglês, pie é \"torta\"!"],["sal", "sal", "sal é \"sal\" nos dois idiomas — esse é fácil, repete certinho!"]],medio:[["éxito", "exit", "éxito é \"sucesso\". Exit, em inglês, é \"saída\"!"],["largo", "large", "largo é \"comprido\". Large, em inglês, é \"grande\"!"],["ropa", "rope", "ropa é \"roupa\". Rope, em inglês, é \"corda\"!"],["asistir", "assist", "asistir é \"comparecer/participar\". Assist, em inglês, é \"ajudar\"!"],["actualmente", "actually", "actualmente é \"atualmente\". Actually, em inglês, é \"na verdade\"!"],["carpeta", "carpet", "carpeta é \"pasta\" de guardar papéis. Carpet, em inglês, é \"tapete\"!"]],avancado:[["constipado", "constipated", "constipado é \"resfriado\". Em inglês, constipated é \"com prisão de ventre\"!"],["sensible", "sensible", "sensible é \"sensível\". Em inglês, sensible é \"sensato\"!"],["compromiso", "compromise", "compromiso é \"compromisso\". Compromise, em inglês, é \"acordo/meio-termo\"!"],["fábrica", "fabric", "fábrica é \"fábrica\". Fabric, em inglês, é \"tecido\"!"],["realizar", "realize", "realizar é \"fazer\". Realize, em inglês, é \"perceber\"!"],["eventualmente", "eventually", "eventualmente é \"possivelmente\". Eventually, em inglês, é \"finalmente\"!"]]},
+fr:{basico:[["pain", "pain", "pain é \"pão\". Em inglês, pain é \"dor\"!"],["chat", "chat", "chat é \"gato\". Em inglês, chat é \"conversa\"!"],["coin", "coin", "coin é \"canto\". Em inglês, coin é \"moeda\"!"],["main", "main", "main é \"mão\". Em inglês, main é \"principal\"!"],["bras", "bras", "bras é \"braços\". Em inglês, brass é \"latão\"!"],["sale", "sale", "sale é \"suja\". Em inglês, sale é \"promoção\"!"]],medio:[["blanc", "blank", "blanc é \"branco\". Em inglês, blank é \"em branco\"!"],["librairie", "library", "librairie é \"livraria\". Library, em inglês, é \"biblioteca\"!"],["actuellement", "actually", "actuellement é \"atualmente\". Actually, em inglês, é \"na verdade\"!"],["attendre", "attend", "attendre é \"esperar\". Attend, em inglês, é \"participar\"!"],["chance", "chance", "chance é \"sorte\". Em inglês, chance é \"oportunidade\"!"],["journée", "journey", "journée é \"dia\". Journey, em inglês, é \"viagem\"!"]],avancado:[["sensible", "sensible", "sensible é \"sensível\". Em inglês, sensible é \"sensato\"!"],["déception", "deception", "déception é \"decepção\". Deception, em inglês, é \"engano\"!"],["prévenir", "prevent", "prévenir é \"avisar\". Prevent, em inglês, é \"impedir\"!"],["rester", "rest", "rester é \"ficar\". Rest, em inglês, é \"descansar\"!"],["passer un examen", "pass an exam", "passer un examen é \"fazer uma prova\". Em inglês, pass é \"ser aprovado\"!"],["demander", "demand", "demander é \"pedir/perguntar\". Demand, em inglês, é \"exigir\"!"]]},
+it:{basico:[["cane", "cane", "cane é \"cachorro\". Em inglês, cane é \"bengala\"!"],["gatto", "gato", "gatto é \"gato\". Em inglês, gato é um tipo de porta!"],["pane", "pane", "pane é \"pão\". Em inglês, pane é \"vidro\"!"],["latte", "latte", "latte é \"leite\". Em inglês, latte é \"café com leite\"!"],["sale", "sale", "sale é \"sal\". Em inglês, sale é \"promoção\"!"],["burro", "burro", "burro é \"manteiga\"! E em português é outra coisa..."]],medio:[["camera", "camera", "camera é \"quarto\". Em inglês, camera é \"câmera\"!"],["parenti", "parents", "parenti é \"parentes\". Parents, em inglês, é \"pais\"!"],["fattoria", "factory", "fattoria é \"fazenda\". Factory, em inglês, é \"fábrica\"!"],["libreria", "library", "libreria é \"livraria\". Library, em inglês, é \"biblioteca\"!"],["annoiato", "annoyed", "annoiato é \"entediado\". Annoyed, em inglês, é \"irritado\"!"],["caldo", "cold", "caldo é \"quente\". Cold, em inglês, é \"frio\" — o contrário!"]],avancado:[["sensibile", "sensible", "sensibile é \"sensível\". Em inglês, sensible é \"sensato\"!"],["delusione", "delusion", "delusione é \"decepção\". Delusion, em inglês, é \"ilusão\"!"],["educato", "educated", "educato é \"educado, gentil\". Educated, em inglês, é \"instruído\"!"],["eventualmente", "eventually", "eventualmente é \"possivelmente\". Eventually, em inglês, é \"finalmente\"!"],["argomento", "argument", "argomento é \"assunto\". Argument, em inglês, é \"discussão\"!"],["pretendere", "pretend", "pretendere é \"exigir\". Pretend, em inglês, é \"fingir\"!"]]},
 };
+/* Bancos juntados (todos os niveis) para busca de palavra na conversa
+   livre e compatibilidade — o estudo em si usa so o banco do nivel. */
+var VOCAB = {}, CHAT = {}, TRAPS = {};
+['en','es','fr','it'].forEach(function(l){
+  VOCAB[l] = VOCAB_NIVEL[l].basico.concat(VOCAB_NIVEL[l].medio, VOCAB_NIVEL[l].avancado);
+  CHAT[l] = CHAT_NIVEL[l].basico.concat(CHAT_NIVEL[l].medio, CHAT_NIVEL[l].avancado);
+  TRAPS[l] = TRAPS_NIVEL[l].basico.concat(TRAPS_NIVEL[l].medio, TRAPS_NIVEL[l].avancado);
+});
 var PRAISE = ['Muito bem! ','Isso aí! ','Boa! ','Perfeito! ','Você é bom nisso! ','Arrasou! '];
 var SWEAR1 = ['Porra, cara! Não é possível tanta burrice assim! ','Caramba, errou feio, hein! ','Ai, ai... errou de novo! '];
 var SWEAR2 = ['Seu burro! Presta atenção! ','Sua burra! Aprende direito, você não está me ouvindo! ','Burro! É o básico, cara! '];
@@ -873,6 +927,204 @@ try{ ACCOUNTS = JSON.parse(localStorage.getItem('bara_accounts')||'{}'); }catch(
 function hashPass(p){ var h=5381; for(var i=0;i<p.length;i++){ h=((h<<5)+h+p.charCodeAt(i))|0; } return 'h'+(h>>>0).toString(36); }
 function levelOf(xp){ return Math.floor(xp/100)+1; }
 
+/* ---------- v3.0: niveis de aprendizagem por idioma + matematica ---------- */
+function nivelValido(v){ return v==='basico' || v==='medio' || v==='avancado'; }
+function nivelInfo(id){ for(var i=0;i<NIVEIS.length;i++) if(NIVEIS[i].id===id) return NIVEIS[i]; return NIVEIS[0]; }
+function proximoNivel(id){ return id==='basico' ? 'medio' : (id==='medio' ? 'avancado' : null); }
+function getNiveis(){
+  if(!S.user) return {en:'basico', es:'basico', fr:'basico', it:'basico', matematica:'basico'};
+  if(!S.user.niveis || typeof S.user.niveis!=='object') S.user.niveis={};
+  ['en','es','fr','it','matematica'].forEach(function(k){
+    if(!nivelValido(S.user.niveis[k])) S.user.niveis[k]='basico'; /* padrao: comecar no Basico */
+  });
+  return S.user.niveis;
+}
+function currentLevel(lang){ return getNiveis()[lang||S.lang] || 'basico'; }
+function mathLevel(){ return getNiveis().matematica || 'basico'; }
+function getAcertosNivel(){
+  if(!S.user) return {};
+  if(!S.user.acertosNivel || typeof S.user.acertosNivel!=='object') S.user.acertosNivel={};
+  return S.user.acertosNivel;
+}
+function acertosDoNivel(chave, nivel){
+  var a=getAcertosNivel()[chave];
+  return (a && a[nivel]) || 0;
+}
+function salvarNiveis(){
+  saveUser(); /* conta local (localStorage) */
+  try{ localStorage.setItem('bara_niveis', JSON.stringify(getNiveis())); }catch(e){}
+  if(typeof baraSyncProgress==='function') baraSyncProgress(); /* sincroniza na conta do servidor */
+}
+function setLevel(nivel, lang){
+  if(!nivelValido(nivel) || !S.user) return;
+  getNiveis()[lang||S.lang]=nivel;
+  salvarNiveis(); renderNivelUI();
+}
+function setMathLevel(nivel){
+  if(!nivelValido(nivel) || !S.user) return;
+  getNiveis().matematica=nivel;
+  if(S.user.math) S.user.math.nivelMat=nivel;
+  salvarNiveis(); renderNivelUI();
+  if(typeof renderMathHome==='function'){ try{ renderMathHome(); }catch(e){} }
+}
+function nivelProgressoTexto(chave){
+  var nivel = chave==='matematica' ? mathLevel() : currentLevel(chave);
+  var info = nivelInfo(nivel);
+  var nome = chave==='matematica' ? 'Matemática' : (LANGS[chave].flag+' '+LANGS[chave].name);
+  var acertos = acertosDoNivel(chave, nivel);
+  var prox = proximoNivel(nivel);
+  if(!prox) return info.icone+' '+nome+' '+info.nome+': '+acertos+' acertos — você está no nível mais alto! 🚀';
+  return info.icone+' '+nome+' '+info.nome+': '+Math.min(acertos,NIVEL_META)+'/'+NIVEL_META+' acertos para o '+nivelInfo(prox).nome;
+}
+function renderNivelUI(){
+  var nivel = currentLevel();
+  document.querySelectorAll('#nivelRow .nivel-btn').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-nivel')===nivel);
+  });
+  var pt=$('nivelProgText'); if(pt) pt.textContent = S.user ? nivelProgressoTexto(S.lang) : '';
+  var pb=$('nivelProgBar');
+  if(pb){ var prox=proximoNivel(nivel); pb.style.width = prox ? Math.min(100, Math.round(acertosDoNivel(S.lang,nivel)/NIVEL_META*100))+'%' : '100%'; }
+  var sn=$('stageNivel');
+  if(sn){ var info = S.mode==='math' ? nivelInfo(mathLevel()) : nivelInfo(nivel); sn.textContent = info.icone+' '+info.nome; }
+  document.querySelectorAll('#mathLevelRow .nivel-btn').forEach(function(b){
+    b.classList.toggle('on', b.getAttribute('data-mnivel')===mathLevel());
+  });
+  var mp=$('mathNivelProgText'); if(mp) mp.textContent = S.user ? nivelProgressoTexto('matematica') : '';
+  var mb=$('mathNivelProgBar');
+  if(mb){ var mprox=proximoNivel(mathLevel()); mb.style.width = mprox ? Math.min(100, Math.round(acertosDoNivel('matematica',mathLevel())/NIVEL_META*100))+'%' : '100%'; }
+  mostrarOfertaNivel();
+}
+function mostrarOfertaNivel(){
+  var o=S.ofertaNivel;
+  [['ofertaRowHome','ofertaBtnHome'],['ofertaRowStage','ofertaBtnStage']].forEach(function(ids){
+    var row=$(ids[0]), btn=$(ids[1]);
+    if(!row || !btn) return;
+    if(o){
+      var nome = o.chave==='matematica' ? 'matemática' : LANGS[o.chave].name;
+      btn.textContent = '⬆️ Subir para o '+nivelInfo(o.para).nome+' ('+nome+')';
+      row.classList.remove('hidden');
+    } else row.classList.add('hidden');
+  });
+}
+function ofertaTexto(o){
+  var nome = o.chave==='matematica' ? 'matemática' : LANGS[o.chave].name;
+  return 'Parabéns! Você chegou a '+NIVEL_META+' acertos no '+nivelInfo(o.de).nome+' de '+nome+'! Quer subir para o '+nivelInfo(o.para).nome+'? Fala \'quero subir de nível\' ou toca no botão Subir de nível.';
+}
+/* Conta o acerto no idioma+ nivel (ou matematica) e, ao bater a meta,
+   prepara a oferta de subir — sem travar nivel nenhum. */
+function registrarAcertoNivel(chave){
+  if(!S.user) return null;
+  var nivel = chave==='matematica' ? mathLevel() : currentLevel(chave);
+  var a=getAcertosNivel();
+  a[chave]=a[chave]||{};
+  a[chave][nivel]=(a[chave][nivel]||0)+1;
+  salvarNiveis(); renderNivelUI();
+  var prox=proximoNivel(nivel);
+  if(prox && a[chave][nivel]===NIVEL_META){
+    S.ofertaNivel={chave:chave, de:nivel, para:prox};
+    mostrarOfertaNivel();
+    return S.ofertaNivel;
+  }
+  return null;
+}
+function reiniciarModoAtual(){
+  if(S.mode==='ask' || S.mode==='chat' || S.mode==='trap'){ startMode(S.mode); return true; }
+  if(S.mode==='math' && S.mathSub==='train'){
+    if(MATH_NIVEIS[mathLevel()].topics.indexOf(S.mathTopic)>=0) mathStartTrain(S.mathTopic);
+    else showMathHome();
+    return true;
+  }
+  if(S.mode==='math' && (S.mathSub==='lesson' || S.mathSub==='solve')){ showMathHome(); return true; }
+  if(S.mode==='free'){ freeListen(); return true; }
+  return false;
+}
+function aceitarOfertaNivel(){
+  var o=S.ofertaNivel; if(!o) return Promise.resolve(false);
+  S.ofertaNivel=null; mostrarOfertaNivel();
+  if(o.chave==='matematica') setMathLevel(o.para);
+  else { S.lang=o.chave; syncLangRow(); setLevel(o.para, o.chave); }
+  var nome = o.chave==='matematica' ? 'matemática' : LANGS[o.chave].name;
+  var msg='Pronto! Agora você está no nível '+nivelInfo(o.para).nome+' de '+nome+'. Vamos continuar!';
+  bubble('🎉 <b>'+esc(msg)+'</b>');
+  return speakParts([[msg,'pt-BR']]).then(function(){ reiniciarModoAtual(); return true; });
+}
+function recusarOfertaNivel(){
+  S.ofertaNivel=null; mostrarOfertaNivel();
+  var msg='Tá bom! Continuamos neste nível, sem pressa. Quando quiser subir, é só falar \'quero subir de nível\'.';
+  return speakParts([[msg,'pt-BR']]).then(function(){
+    if(S.mode==='free') freeListen();
+    return true;
+  });
+}
+function syncLangRow(){
+  try{ document.querySelectorAll('#langRow .lang').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-lang')===S.lang); }); }catch(e){}
+  renderNivelUI();
+}
+/* Detecta o nivel falado: "basico", "medio", "avancado" (e sinonimos). */
+function detectNivelNaFrase(t){
+  t=' '+(t||'')+' ';
+  if(/\b(basico|iniciante|inicial|facil|facinho)\b/.test(t)) return 'basico';
+  if(/\b(medio|intermediario)\b/.test(t)) return 'medio';
+  if(/\b(avancado|dificil|dificilzao)\b/.test(t)) return 'avancado';
+  return null;
+}
+function detectLangNaFrase(t){
+  t=' '+(t||'')+' ';
+  if(/\b(ingles|english)\b/.test(t)) return 'en';
+  if(/\b(espanhol|espanol|spanish)\b/.test(t)) return 'es';
+  if(/\b(frances|francais|french)\b/.test(t)) return 'fr';
+  if(/\b(italiano|italian)\b/.test(t)) return 'it';
+  return null;
+}
+/* Comando de nivel puro (sem montar estudo): "quero subir de nível",
+   "muda para o nível médio", "muda a matemática para o nível médio",
+   "coloca o espanhol no nível básico". */
+function detectNivelCommand(text){
+  var t=norm(text||'');
+  if(!t || /\b(nao quero|nao vou|agora nao)\b/.test(t)) return null;
+  if(/\b(subir|sobe|suba|passar|passa|avancar|avanca)\b.*\bnivel\b/.test(t) || /\bnivel\b.*\b(acima|seguinte|proximo)\b/.test(t)){
+    return {kind:'subir'};
+  }
+  if(/\b(estudar|estudo|monta|montar|aula|treinar|treino|aprender)\b/.test(t)) return null; /* isso e pedido de estudo */
+  var nivel=detectNivelNaFrase(t);
+  if(!nivel) return null;
+  if(!/\b(muda|mudar|troca|trocar|coloca|colocar|passa|passar|quero|nivel|vai|poe|por)\b/.test(t)) return null;
+  var alvo = /\bmatematica\b/.test(t) ? 'matematica' : detectLangNaFrase(t);
+  return {kind:'nivel', nivel:nivel, alvo:alvo};
+}
+function handleNivelCommand(cmd, heard){
+  if(!S.user) return Promise.resolve(false);
+  if(cmd.kind==='subir'){
+    if(S.ofertaNivel) return aceitarOfertaNivel();
+    var chave = S.mode==='math' ? 'matematica' : S.lang;
+    var atual = chave==='matematica' ? mathLevel() : currentLevel(chave);
+    var prox = proximoNivel(atual);
+    if(!prox){
+      var ja='Você já está no nível Avançado, o mais alto! Continua brilhando! 🚀';
+      bubble('🚀 <b>'+esc(ja)+'</b>');
+      return speakParts([[ja,'pt-BR']]).then(function(){ if(S.mode==='free') freeListen(); return true; });
+    }
+    S.ofertaNivel={chave:chave, de:atual, para:prox};
+    return aceitarOfertaNivel();
+  }
+  var alvo = cmd.alvo || (S.mode==='math' ? 'matematica' : S.lang);
+  if(alvo==='matematica') setMathLevel(cmd.nivel);
+  else { S.lang=alvo; syncLangRow(); setLevel(cmd.nivel, alvo); }
+  var nome2 = alvo==='matematica' ? 'matemática' : LANGS[alvo].name;
+  var msg='Pronto! Coloquei '+nome2+' no nível '+nivelInfo(cmd.nivel).nome+' '+nivelInfo(cmd.nivel).icone+'. Pode continuar!';
+  bubble(nivelInfo(cmd.nivel).icone+' <b>'+esc(msg)+'</b>', heard ? 'Você pediu: "'+esc(heard)+'"' : '');
+  var hb=$('homeBubble'); if(hb && S.currentScreen==='homeScreen') hb.textContent=msg;
+  return speakParts([[msg,'pt-BR']]).then(function(){ reiniciarModoAtual(); return true; });
+}
+function bankFor(mode){
+  var nivel=currentLevel();
+  if(mode==='ask') return VOCAB_NIVEL[S.lang][nivel];
+  if(mode==='chat') return CHAT_NIVEL[S.lang][nivel];
+  if(mode==='trap') return TRAPS_NIVEL[S.lang][nivel];
+  return [];
+}
+
+
 /* ---- Conta no servidor + liberação do Alex (v2.7) ----
    Cadastro novo nasce aguardando o Alex liberar no painel /admin.
    Conta local antiga migra para o servidor no primeiro login. */
@@ -905,6 +1157,19 @@ function baraApplyServerUser(j,pass){
   S.user.xp=Math.max(local.xp||0,prog.xp||0);
   S.user.coins=Math.max(local.coins||0,prog.coins||0);
   if(!S.user.seen) S.user.seen={};
+  /* v3.0: niveis por idioma/matematica e acertos por nivel — vale o que
+     estiver salvo (servidor ou aparelho); acertos ficam com o maior. */
+  S.user.niveis = (prog.niveis && typeof prog.niveis==='object') ? prog.niveis : (local.niveis || {});
+  var acLocal = (local.acertosNivel && typeof local.acertosNivel==='object') ? local.acertosNivel : {};
+  var acProg = (prog.acertosNivel && typeof prog.acertosNivel==='object') ? prog.acertosNivel : {};
+  S.user.acertosNivel = {};
+  ['en','es','fr','it','matematica'].forEach(function(ch){
+    S.user.acertosNivel[ch]={};
+    ['basico','medio','avancado'].forEach(function(nv){
+      S.user.acertosNivel[ch][nv]=Math.max((acLocal[ch]&&acLocal[ch][nv])||0, (acProg[ch]&&acProg[ch][nv])||0);
+    });
+  });
+  getNiveis();
   saveUser();
 }
 
@@ -924,6 +1189,7 @@ function refreshHome(){
   $('xpPill').textContent = S.user.xp||0;
   $('coinPill').textContent = S.user.coins||0;
   $('lvlPill').textContent = levelOf(S.user.xp||0);
+  renderNivelUI();
 }
 function addXp(n){ if(!S.user) return; S.user.xp=(S.user.xp||0)+n; S.user.coins=(S.user.coins||0)+Math.round(n/2); saveUser(); refreshHome(); if(typeof baraSyncProgress==='function') baraSyncProgress(); }
 
@@ -2028,6 +2294,16 @@ function answerHeard(text, spoken){
      da IA. O token já existia desde a v1.6 para a pergunta seguinte —
      aqui ele vale para a resposta que acabou de chegar. */
   S.turnToken++;
+  /* v3.0: comando de nivel ("muda para o nível médio", "quero subir de
+     nível") ou pedido de estudo com nivel vale de qualquer tela, mesmo
+     no meio de uma rodada — nao e julgado como resposta. Na conversa
+     livre quem trata e o freeHeard. */
+  if(S.mode && S.mode!=='free' && S.user){
+    var nivelCmd = detectNivelCommand(text);
+    if(nivelCmd){ stopMic(); S.onHeard=null; handleNivelCommand(nivelCmd, text); return; }
+    var estudoCmd = detectStudyIntent(text);
+    if(estudoCmd && estudoCmd.nivel){ stopMic(); S.onHeard=null; startStudyFromVoice(estudoCmd, text); return; }
+  }
   /* v1.2: registra no diagnóstico o que foi conferido (vale também para
      a resposta digitada, que chega aqui sem passar pelo reconhecimento). */
   diagSet('heard', text);
@@ -2035,12 +2311,13 @@ function answerHeard(text, spoken){
 }
 
 /* ---------- modos ---------- */
-function seenKey(mode){ return mode+'_'+S.lang; }
+function seenKey(mode){ return mode+'_'+S.lang+'_'+currentLevel(); }
+function itemSeenKey(mode, it){ return mode+':'+norm(it && it[0]); }
 function getSeen(mode){ var u=S.user; u.seen=u.seen||{}; return u.seen[seenKey(mode)]||[]; }
 function markSeen(mode, key){ var u=S.user; u.seen=u.seen||{}; var k=seenKey(mode); u.seen[k]=u.seen[k]||[]; if(u.seen[k].indexOf(key)<0) u.seen[k].push(key); saveUser(); }
 function newRound(mode, bank, size){
   var seen=getSeen(mode);
-  var fresh=bank.filter(function(it, i){ return seen.indexOf(mode+':'+i)<0; });
+  var fresh=bank.filter(function(it){ return seen.indexOf(itemSeenKey(mode,it))<0; });
   var cycled=false;
   if(fresh.length===0){ /* banco esgotado: avisa e começa ciclo novo misturado */
     var u=S.user; u.seen[seenKey(mode)]=[]; saveUser(); fresh=bank.slice(); cycled=true;
@@ -2057,32 +2334,35 @@ function startMode(mode){
   /* v2.0 — Matemática com a Bara: tela própria com níveis, assuntos e progresso. */
   if(mode==='math'){ showMathHome(); return; }
   S.mode=mode; S.idx=0; S.ok=0; S.err=0; S.xpRound=0; S.streak=0; S.waiting=true;
+  S.roundSeq=(S.roundSeq||0)+1;
   setStageAnswerControls(true); /* desfaz o visual da aula de matemática */
   var titles={ask:'❓ Perguntas da Bara', chat:'💬 Conversa guiada', trap:'⚠️ Frases-armadilha', free:'🗣️ Conversar com a Bara'};
-  $('stageTitle').textContent=titles[mode]||'Bara';
+  var nInfo=nivelInfo(currentLevel());
+  $('stageTitle').textContent=(titles[mode]||'Bara')+' — '+nInfo.icone+' '+nInfo.nome+' ('+LANGS[S.lang].name+')';
+  renderNivelUI();
   $('ansInput').value='';
   if(mode==='free'){
     /* v1.7 — conversa livre: sem rodada, sem fim — a Bara cumprimenta,
        ouve qualquer coisa e responde até o Alex sair. */
     S.freeHistory=[]; S.lastFreeReply=''; S.freeSeq=0;
-    $('stageHint').textContent='Fale qualquer coisa! A Bara responde, corrige e conversa com você.';
+    $('stageHint').textContent='Fale qualquer coisa! A Bara responde no seu nível ('+nInfo.nome+'), corrige e conversa com você.';
     show('stageScreen'); updateScore();
     freeGreet();
     return;
   }
   if(mode==='ask'){
-    var r=newRound('ask', VOCAB[S.lang], 10);
+    var r=newRound('ask', bankFor('ask'), 10);
     S.items=r.items.map(function(v){ return {kind:'ask', v:v}; });
     if(r.cycled) $('stageHint').textContent='Você já viu todas as palavras — novo ciclo misturado!';
-    else $('stageHint').textContent='Responda falando ou digitando. Cada acerto vale +10 XP.';
+    else $('stageHint').textContent='Responda falando ou digitando. Cada acerto vale +10 XP. '+nivelProgressoTexto(S.lang)+'.';
   } else if(mode==='chat'){
-    var rc=newRound('chat', CHAT[S.lang], 8);
+    var rc=newRound('chat', bankFor('chat'), 8);
     S.items=rc.items.map(function(c){ return {kind:'chat', c:c}; });
-    $('stageHint').textContent='Converse comigo! Responda falando ou digitando.';
+    $('stageHint').textContent='Converse comigo! Responda falando ou digitando. '+nivelProgressoTexto(S.lang)+'.';
   } else if(mode==='trap'){
-    var rt=newRound('trap', TRAPS[S.lang], 8);
+    var rt=newRound('trap', bankFor('trap'), 8);
     S.items=rt.items.map(function(t){ return {kind:'trap', t:t}; });
-    $('stageHint').textContent='Repita a frase certa, falando. Cuidado com a armadilha!';
+    $('stageHint').textContent='Repita a frase certa, falando. Cuidado com a armadilha! '+nivelProgressoTexto(S.lang)+'.';
   }
   show('stageScreen'); updateScore();
   nextTurn();
@@ -2093,6 +2373,8 @@ function endRound(){
   var msg = S.ok>=Math.ceil(S.items.length*0.7)
     ? 'Muito bem, '+g('menino','menina')+'! Você acertou '+S.ok+' de '+S.items.length+' e ganhou '+S.xpRound+' XP nesta rodada! '
     : 'Você acertou '+S.ok+' de '+S.items.length+' e ganhou '+S.xpRound+' XP. Vamos treinar de novo? ';
+  if(S.ofertaNivel) msg += ofertaTexto(S.ofertaNivel);
+  else msg += nivelProgressoTexto(S.lang)+'.';
   $('stageBubble').textContent = msg;
   $('stageStatus').textContent='Rodada completa! 🎉';
   addXp(0);
@@ -2133,14 +2415,16 @@ function checkAsk(heard, v, correct, accepted, dir){
      diagnóstico: ouvi "X" | esperava "Y" -> CERTO/ERRADO. */
   var ok = accepted.some(function(a){ return isAnswer(heard, a, true); });
   diagLog('conferido: ouvi "'+heard+'" | esperava "'+correct+'" -> '+(ok?'CERTO':'ERRADO'));
-  markSeen('ask', 'ask:'+VOCAB[S.lang].indexOf(v));
+  markSeen('ask', itemSeenKey('ask', v));
+  var rs=S.roundSeq||0;
   if(ok){
     S.ok++; S.streak=0; S.xpRound+=10; addXp(10);
     var pr=PRAISE[Math.floor(Math.random()*PRAISE.length)];
-    var msg=pr+'"'+correct+'" está certo! +10 XP!';
+    var oferta=registrarAcertoNivel(S.lang);
+    var msg=pr+'"'+correct+'" está certo! +10 XP!'+(oferta ? ' '+ofertaTexto(oferta) : '');
     bubble('✅ '+msg);
     S.onHeard=null;
-    speakParts([[msg,'pt-BR']]).then(function(){ S.idx++; nextTurn(); });
+    speakParts([[msg,'pt-BR']]).then(function(){ if((S.roundSeq||0)!==rs) return; S.idx++; nextTurn(); });
   } else {
     S.err++; S.streak++;
     var corr = dir==='meaning'
@@ -2154,7 +2438,7 @@ function checkAsk(heard, v, correct, accepted, dir){
     }
     var msg=(scold? scold : 'Ops! Quase! ') + corr + ' Vamos para a próxima!';
     bubble('❌ '+msg);
-    speakParts([[msg,'pt-BR']]).then(function(){ S.idx++; nextTurn(); });
+    speakParts([[msg,'pt-BR']]).then(function(){ if((S.roundSeq||0)!==rs) return; S.idx++; nextTurn(); });
   }
   updateScore();
 }
@@ -2169,12 +2453,14 @@ function checkChat(heard, c){
   /* v1.2: conferência tolerante nas palavras-chave da resposta. */
   var ok = c[1].some(function(k){ return isAnswer(heard, k, true); });
   diagLog('conferido: ouvi "'+heard+'" | esperava uma de ['+c[1].join(', ')+'] -> '+(ok?'CERTO':'ERRADO'));
-  markSeen('chat', 'chat:'+CHAT[S.lang].indexOf(c));
+  markSeen('chat', itemSeenKey('chat', c));
+  var rs=S.roundSeq||0;
   if(ok){
     S.ok++; S.streak=0; S.xpRound+=10; addXp(10);
-    var msg=PRAISE[Math.floor(Math.random()*PRAISE.length)]+'Boa resposta! +10 XP!';
+    var oferta=registrarAcertoNivel(S.lang);
+    var msg=PRAISE[Math.floor(Math.random()*PRAISE.length)]+'Boa resposta! +10 XP!'+(oferta ? ' '+ofertaTexto(oferta) : '');
     bubble('✅ '+msg);
-    speakParts([[msg,'pt-BR']]).then(function(){ S.idx++; nextTurn(); });
+    speakParts([[msg,'pt-BR']]).then(function(){ if((S.roundSeq||0)!==rs) return; S.idx++; nextTurn(); });
   } else {
     S.err++; S.streak++;
     var scold='';
@@ -2183,7 +2469,7 @@ function checkChat(heard, c){
     }
     var msg=(scold? scold : 'Quase! ') + 'Você pode dizer: "'+c[2]+'". Vamos para a próxima!';
     bubble('❌ '+msg);
-    speakParts([[c[2], LANGS[S.lang].tts], [msg,'pt-BR']]).then(function(){ S.idx++; nextTurn(); });
+    speakParts([[c[2], LANGS[S.lang].tts], [msg,'pt-BR']]).then(function(){ if((S.roundSeq||0)!==rs) return; S.idx++; nextTurn(); });
   }
   updateScore();
 }
@@ -2202,12 +2488,14 @@ function checkTrap(heard, t){
   var saidWrong = t[1]!==t[0] && norm(t[1]) && isAnswer(heard, t[1], false);
   var saidRight = isAnswer(heard, t[0], false) || similar(heard, t[0])>=0.7;
   diagLog('conferido armadilha: ouvi "'+heard+'" | certo "'+t[0]+'" errado "'+t[1]+'" -> '+((saidRight&&!saidWrong)?'CERTO':'ERRADO'));
-  markSeen('trap', 'trap:'+TRAPS[S.lang].indexOf(t));
+  markSeen('trap', itemSeenKey('trap', t));
+  var rs=S.roundSeq||0;
   if(saidRight && !saidWrong){
     S.ok++; S.streak=0; S.xpRound+=10; addXp(10);
-    var msg=PRAISE[Math.floor(Math.random()*PRAISE.length)]+'Falou certinho! +10 XP!';
+    var oferta=registrarAcertoNivel(S.lang);
+    var msg=PRAISE[Math.floor(Math.random()*PRAISE.length)]+'Falou certinho! +10 XP!'+(oferta ? ' '+ofertaTexto(oferta) : '');
     bubble('✅ '+msg);
-    speakParts([[msg,'pt-BR']]).then(function(){ S.idx++; nextTurn(); });
+    speakParts([[msg,'pt-BR']]).then(function(){ if((S.roundSeq||0)!==rs) return; S.idx++; nextTurn(); });
   } else {
     S.err++; S.streak++;
     var scold='';
@@ -2216,7 +2504,7 @@ function checkTrap(heard, t){
     }
     var msg=(scold? scold : 'Ops! ') + t[2] + ' O certo é "'+t[0]+'". Repete comigo na próxima!';
     bubble('❌ '+msg);
-    speakParts([[t[0], LANGS[S.lang].tts],[msg,'pt-BR']]).then(function(){ S.idx++; nextTurn(); });
+    speakParts([[t[0], LANGS[S.lang].tts],[msg,'pt-BR']]).then(function(){ if((S.roundSeq||0)!==rs) return; S.idx++; nextTurn(); });
   }
   updateScore();
 }
@@ -2270,7 +2558,7 @@ function askBaraAIOnce(message, spokenLang){
     /* v1.7 — o histórico vai SEM a mensagem atual: ela já vai no campo
        "message" do pedido — mandar as duas seria repetir a fala do
        usuário duas vezes para a IA. */
-    var payload={message:message, lang:S.lang, spokenLang:spokenLang||null, history:(S.freeHistory||[]).slice(0,-1).slice(-4), userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:!!(S.user&&S.user.filter), gender:(S.user&&S.user.gender)||null, rate:S.voiceRate||null};
+    var payload={message:message, lang:S.lang, nivel:currentLevel(), nivelMatematica:mathLevel(), spokenLang:spokenLang||null, history:(S.freeHistory||[]).slice(0,-1).slice(-4), userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:!!(S.user&&S.user.filter), gender:(S.user&&S.user.gender)||null, rate:S.voiceRate||null};
     try{
       fetch(BARA_API+'/api/chat',{method:'POST',headers:baraAuthHeaders(),body:JSON.stringify(payload)})
       .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }).catch(function(){ return {status:r.status, j:null}; }); })
@@ -2305,8 +2593,10 @@ var FREE_HI = {en:"I'm fine, thank you! And you?", es:'¡Estoy muy bien, gracias
 var FREE_BYE = {en:'Bye! Come back soon, we still have a lot to practice!', es:'¡Adiós! ¡Vuelve pronto, todavía tenemos mucho que practicar!', fr:'Au revoir ! Reviens vite, on a encore beaucoup à pratiquer !', it:'Ciao! Torna presto, abbiamo ancora tanto da praticare!'};
 var FREE_GENERIC = {en:'Very good! Keep talking to me!', es:'¡Muy bien! ¡Sigue hablando conmigo!', fr:'Très bien ! Continue à parler avec moi !', it:'Molto bene! Continua a parlare con me!'};
 function findVocabWord(t){
-  /* procura uma palavra conhecida do banco no texto falado (nos dois sentidos) */
-  var bank=VOCAB[S.lang]||[];
+  /* procura uma palavra conhecida do banco no texto falado (nos dois sentidos);
+     v3.0: primeiro no banco do nivel atual, depois nos outros niveis */
+  var nivel=currentLevel();
+  var bank=(VOCAB_NIVEL[S.lang][nivel]||[]).concat(VOCAB[S.lang]||[]);
   var nt=norm(t);
   for(var i=0;i<bank.length;i++){
     var v=bank[i];
@@ -2420,11 +2710,29 @@ function freeGuidedReply(text){
   if(w3){
     return {lang:w3.word+'! Very good!', pt:'Boa! "'+w3.word+'" significa "'+w3.pt+'" em português. Continua!', correction:null};
   }
-  var generics=[
-    {lang:FREE_GENERIC[S.lang], pt:'Legal! Me conta mais disso — estou adorando conversar com você!'},
-    {lang:'Tell me more!', pt:'Me conta mais! Estou te ouvindo — fala mais um pouco em '+L.name+'.'},
-    {lang:'Good! Try again!', pt:'Entendi! E aí, o que mais aconteceu? Pode falar do seu jeito que eu te acompanho.'}
-  ];
+  /* v3.0: modo guiado no nivel da pessoa — Basico com muito portugues de
+     apoio e frase curtinha; Avancado com mais lingua-alvo. */
+  var nivelAtual=currentLevel();
+  var generics;
+  if(nivelAtual==='basico'){
+    generics=[
+      {lang:FREE_GENERIC[S.lang], pt:'Legal! Me conta mais disso, com calma — estou adorando conversar com você! Se quiser, fala em português mesmo que eu te ajudo.'},
+      {lang:'Tell me more!', pt:'Me conta mais! Estou te ouvindo. Pode falar em português, sem pressa.'},
+      {lang:'Very good!', pt:'Muito bem! E aí, o que mais aconteceu? Pode falar do seu jeito que eu te acompanho.'}
+    ];
+  } else if(nivelAtual==='avancado'){
+    generics=[
+      {lang:FREE_GENERIC[S.lang], pt:'Que interessante! Me conta mais, com detalhes — adoro conversar com você nesse nível!'},
+      {lang:'Tell me more about that!', pt:'Me conta mais sobre isso! Tenta usar palavras novas em '+L.name+'.'},
+      {lang:'That sounds great! What happened next?', pt:'Parece ótimo! E o que aconteceu depois?'}
+    ];
+  } else {
+    generics=[
+      {lang:FREE_GENERIC[S.lang], pt:'Legal! Me conta mais disso — estou adorando conversar com você!'},
+      {lang:'Tell me more!', pt:'Me conta mais! Estou te ouvindo — fala mais um pouco em '+L.name+'.'},
+      {lang:'Good! Try again!', pt:'Entendi! E aí, o que mais aconteceu? Pode falar do seu jeito que eu te acompanho.'}
+    ];
+  }
   return generics[Math.floor(Math.random()*generics.length)];
 }
 /* O usuário falou qualquer coisa: conta XP, pergunta à IA (ou ao modo
@@ -2439,34 +2747,35 @@ function detectStudyIntent(text){
   if(/\b(nao quero|nao vou|agora nao)\b/.test(t)) return null;
   var wants=/\b(monta|montar|cria|criar|prepara|preparar|quero|queria|vamos|bora|comeca|comecar|inicia|iniciar|abre|abrir|estudar|estudo|estudos|aula|treinar|treino|aprender|ensina|ensinar|study|learn|practice|lesson|quiero|estudiar|aprender|je veux|voglio|studiare)\b/.test(t);
   if(!wants) return null;
-  if(/\b(matematica|math|matematicas|tabuada)\b/.test(t)) return {kind:'math', lesson:/\baula\b/.test(t), solve:/\b(resolver|problema)\b/.test(t)};
-  if(/\b(ingles|english)\b/.test(t)) return {kind:'lang', lang:'en'};
-  if(/\b(espanhol|spanish|espanol)\b/.test(t)) return {kind:'lang', lang:'es'};
-  if(/\b(frances|french|francais)\b/.test(t)) return {kind:'lang', lang:'fr'};
-  if(/\b(italiano|italian)\b/.test(t)) return {kind:'lang', lang:'it'};
+  var nivel=detectNivelNaFrase(t); /* v3.0: "ingles basico", "matematica no nivel medio" */
+  if(/\b(matematica|math|matematicas|tabuada)\b/.test(t)) return {kind:'math', lesson:/\baula\b/.test(t), solve:/\b(resolver|problema)\b/.test(t), nivel:nivel};
+  if(/\b(ingles|english)\b/.test(t)) return {kind:'lang', lang:'en', nivel:nivel};
+  if(/\b(espanhol|spanish|espanol)\b/.test(t)) return {kind:'lang', lang:'es', nivel:nivel};
+  if(/\b(frances|french|francais)\b/.test(t)) return {kind:'lang', lang:'fr', nivel:nivel};
+  if(/\b(italiano|italian)\b/.test(t)) return {kind:'lang', lang:'it', nivel:nivel};
   return null;
 }
 function startStudyFromVoice(intent, heard){
   var name=(S.user&&S.user.name||'').split(' ')[0];
   S.freeSeq=(S.freeSeq||0)+1; /* cancela resposta de IA pendente */
   if(intent.kind==='math'){
-    var msg='Pronto'+(name?', '+name:'')+'! Montei seu estudo de matemática. Vamos começar!';
+    if(intent.nivel) setMathLevel(intent.nivel);
+    var msg='Pronto'+(name?', '+name:'')+'! Montei seu estudo de matemática no nível '+nivelInfo(mathLevel()).nome+'. Vamos começar!';
     bubble('🔢 <b>'+esc(msg)+'</b>', 'Você pediu: "'+esc(heard)+'"');
     $('stageStatus').textContent='🔢 Começando matemática...';
     speakParts([[msg,'pt-BR']]).then(function(){
       if(intent.solve){ mathStartSolve(); return; }
-      if(intent.lesson){ mathStartLesson('contas'); return; }
-      var m=(typeof getMath==='function')?getMath():null;
-      var lvl=(m&&m.level)||'kid';
-      var topics=(MATH_LEVELS[lvl]&&MATH_LEVELS[lvl].topics)||['contas'];
+      if(intent.lesson){ mathStartLesson(mathLevel()==='avancado' ? 'equacoes1' : (mathLevel()==='medio' ? 'fracoes' : 'contas')); return; }
+      var topics=MATH_NIVEIS[mathLevel()].topics;
       mathStartTrain(topics[0]);
     });
     return;
   }
   S.lang=intent.lang;
-  try{ document.querySelectorAll('#langRow .lang').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-lang')===S.lang); }); }catch(e){}
+  if(intent.nivel) setLevel(intent.nivel, S.lang);
+  syncLangRow();
   var L=LANGS[S.lang];
-  var msg2='Pronto'+(name?', '+name:'')+'! Montei seu estudo de '+L.name+'. Vamos começar — responde falando!';
+  var msg2='Pronto'+(name?', '+name:'')+'! Montei seu estudo de '+L.name+' no nível '+nivelInfo(currentLevel()).nome+'. Vamos começar — responde falando!';
   bubble('🗣️ <b>'+esc(msg2)+'</b>', 'Você pediu: "'+esc(heard)+'"');
   $('stageStatus').textContent='🗣️ Começando '+L.name+'...';
   speakParts([[msg2,'pt-BR']]).then(function(){ startMode('ask'); });
@@ -2478,6 +2787,8 @@ function freeHeard(text, spoken){
   clearBigErr(); /* v1.8: erro da IA da troca anterior não fica na tela */
   /* v1.9 — detecta o idioma falado (português ou o da lição): vai no
      pedido à IA para ela responder no idioma certo. */
+  var nivelCmd=detectNivelCommand(heard);
+  if(nivelCmd){ $('stageLive').textContent='🗣️ "'+heard+'"'; handleNivelCommand(nivelCmd, heard); return; }
   var studyIntent=detectStudyIntent(heard);
   if(studyIntent){ S.ok++; S.xpRound+=5; addXp(5); updateScore(); $('stageLive').textContent='🗣️ "'+heard+'"'; startStudyFromVoice(studyIntent, heard); return; }
   var spokenLang = detectSpokenLang(heard);
@@ -2533,7 +2844,7 @@ function freeListen(){
      vazia), para a própria voz dela não ser confundida com resposta. */
   S.lastBaraSpeech=S.lastFreeReply||'';
   S.lastBaraSpeechNorm=norm(S.lastFreeReply||'');
-  $('stageHint').textContent='Fale qualquer coisa — ou peça: "monta um estudo de inglês" / "quero estudar matemática". Cada troca vale +5 XP.';
+  $('stageHint').textContent='Fale qualquer coisa — ou peça: "monta um estudo de inglês básico" / "quero estudar matemática no nível médio" / "muda para o nível médio". Cada troca vale +5 XP.';
 }
 /* v2.1 corrigida — aquece o servidor enquanto a saudação é falada:
    o primeiro /api/chat depois de um tempo parado pagava a partida a
@@ -2559,7 +2870,7 @@ function freeGreet(){
 function freeStarter(){
   clearBigErr(); /* v1.8: assunto novo, erro da troca anterior não fica */
   var L=LANGS[S.lang];
-  var starters=CHAT[S.lang]||[];
+  var starters=CHAT_NIVEL[S.lang][currentLevel()]||[];
   var c=starters.length? starters[Math.floor(Math.random()*starters.length)] : null;
   var q=c? c[0] : 'Me conta uma coisa legal que aconteceu hoje!';
   var hint=c? ('Dica em português: '+c[2]) : 'Fale qualquer coisa!';
@@ -2596,6 +2907,21 @@ var MATH_LEVELS = {
   adult:{name:'Adulto', ages:'18 anos ou mais', desc:'Tudo: equações do 2º grau, geometria e volume.', topics:['contas','mult','fracoes','decimais','porcentagem','potencias','equacoes1','equacoes2','geometria','volume','medidas','problemas']}
 };
 var MATH_LEVEL_ORDER = ['kid','junior','teen','adult'];
+/* v3.0 — matematica tambem com nivel de escolha (guardado separado dos
+   idiomas, padrao Basico). O gerador respeita o nivel de verdade:
+   Basico = contas simples com numeros pequenos (8+), Medio = fracoes,
+   porcentagem simples, problemas do dia a dia e geometria basica,
+   Avancado = equacoes, algebra e problemas mais dificeis. */
+var MATH_NIVEIS = {
+  basico:{nome:'Básico', icone:'🌱', desc:'Contas simples: somar, subtrair, tabuada, divisão fácil e medidas, com números pequenos.', topics:['contas','mult','medidas','problemas']},
+  medio:{nome:'Médio', icone:'📘', desc:'Frações, porcentagem simples, números com vírgula, geometria básica e problemas do dia a dia.', topics:['contas','mult','fracoes','decimais','porcentagem','geometria','medidas','problemas']},
+  avancado:{nome:'Avançado', icone:'🚀', desc:'Equações, potências e raízes, volume e problemas mais difíceis de dois passos.', topics:['mult','fracoes','decimais','porcentagem','potencias','equacoes1','equacoes2','geometria','volume','problemas']}
+};
+function nivelDoTopico(topicId){
+  if(MATH_NIVEIS.basico.topics.indexOf(topicId)>=0) return 'basico';
+  if(MATH_NIVEIS.medio.topics.indexOf(topicId)>=0) return 'medio';
+  return 'avancado';
+}
 var MATH_TOPICS = {
   contas:{name:'Contas', icon:'➕', desc:'Somar e subtrair'},
   mult:{name:'Multiplicar e dividir', icon:'✖️', desc:'Tabuada e divisão'},
@@ -3019,6 +3345,7 @@ function mathSolveArithmetic(t){
 function getMath(){
   if(!S.user) return null;
   if(!S.user.math) S.user.math={xp:0, level:'kid', topics:{}};
+  if(!nivelValido(S.user.math.nivelMat)) S.user.math.nivelMat=mathLevel();
   return S.user.math;
 }
 function getMathTopic(id){
@@ -3049,64 +3376,146 @@ function mathStarsText(n){
 /* ---------- geradores de perguntas do treino ---------- */
 function mathRnd(a,b){ return a+Math.floor(Math.random()*(b-a+1)); }
 function mathGenQuestion(topicId, levelId){
-  var q={topic:topicId};
+  /* v3.0: nivel de verdade. Aceita basico/medio/avancado (e os nomes
+     antigos por idade, mapeados). Topico fora do nivel NUNCA vaza:
+     no Basico nao cai equacao nem fracao — cai conta simples. */
+  var nivel = nivelValido(levelId) ? levelId
+    : (levelId==='junior' ? 'medio' : (levelId==='teen' || levelId==='adult') ? 'avancado' : 'basico');
+  if(MATH_NIVEIS[nivel].topics.indexOf(topicId)<0){
+    topicId = nivel==='basico' ? 'contas' : (nivel==='medio' ? 'fracoes' : 'equacoes1');
+  }
+  var q={topic:topicId, nivel:nivel};
   var a,b,c;
   if(topicId==='contas'){
-    if(levelId==='kid'){ a=mathRnd(2,20); b=mathRnd(2,20); }
-    else if(levelId==='junior'){ a=mathRnd(10,99); b=mathRnd(10,99); }
-    else { a=mathRnd(100,999); b=mathRnd(100,999); }
-    if(Math.random()<0.5){ q.q='Quanto é '+a+' mais '+b+'?'; q.qText=a+' + '+b+' = ?'; q.answer=a+b; q.explain=a+' mais '+b+' é '+mathFmt(a+b)+': soma as unidades e as dezenas.'; }
+    if(nivel==='basico'){ a=mathRnd(2,20); b=mathRnd(2,20); }
+    else if(nivel==='medio'){ a=mathRnd(25,199); b=mathRnd(15,99); }
+    else { a=mathRnd(250,999); b=mathRnd(120,899); }
+    var r=Math.random();
+    if(nivel==='avancado' && r<0.3){
+      c=mathRnd(50,499);
+      q.q='Quanto é '+a+' mais '+b+' mais '+c+'?'; q.qText=a+' + '+b+' + '+c+' = ?'; q.answer=a+b+c;
+      q.explain='Soma em duas partes: '+a+' mais '+b+' é '+mathFmt(a+b)+', e mais '+c+' dá '+mathFmt(a+b+c)+'.';
+    } else if(r<0.65){ q.q='Quanto é '+a+' mais '+b+'?'; q.qText=a+' + '+b+' = ?'; q.answer=a+b; q.explain=a+' mais '+b+' é '+mathFmt(a+b)+': soma as unidades e as dezenas.'; }
     else { if(b>a){ var t=a; a=b; b=t; } q.q='Quanto é '+a+' menos '+b+'?'; q.qText=a+' - '+b+' = ?'; q.answer=a-b; q.explain=a+' menos '+b+' é '+mathFmt(a-b)+': tira '+b+' de '+a+'.'; }
   } else if(topicId==='mult'){
-    if(Math.random()<0.5){ a=mathRnd(2,9); b=mathRnd(2,9); q.q='Quanto é '+a+' vezes '+b+'?'; q.qText=a+' × '+b+' = ?'; q.answer=a*b; q.explain=a+' vezes '+b+' é '+mathFmt(a*b)+': é somar '+a+' umas '+b+' vezes.'; }
-    else { a=mathRnd(2,12); b=mathRnd(2,9); var prod=a*b; q.q='Quanto é '+prod+' dividido por '+b+'?'; q.qText=prod+' ÷ '+b+' = ?'; q.answer=a; q.explain=prod+' dividido por '+b+' é '+a+', porque '+b+' vezes '+a+' é '+prod+'.'; }
+    if(nivel==='basico'){
+      if(Math.random()<0.5){ a=mathRnd(2,9); b=mathRnd(2,9); q.q='Quanto é '+a+' vezes '+b+'?'; q.qText=a+' × '+b+' = ?'; q.answer=a*b; q.explain=a+' vezes '+b+' é '+mathFmt(a*b)+': é somar '+a+' umas '+b+' vezes.'; }
+      else { a=mathRnd(2,9); b=mathRnd(2,9); var prod0=a*b; q.q='Quanto é '+prod0+' dividido por '+b+'?'; q.qText=prod0+' ÷ '+b+' = ?'; q.answer=a; q.explain=prod0+' dividido por '+b+' é '+a+', porque '+b+' vezes '+a+' é '+prod0+'.'; }
+    } else if(nivel==='medio'){
+      if(Math.random()<0.5){ a=mathRnd(6,15); b=mathRnd(3,9); q.q='Quanto é '+a+' vezes '+b+'?'; q.qText=a+' × '+b+' = ?'; q.answer=a*b; q.explain=a+' vezes '+b+' é '+mathFmt(a*b)+': pensa em '+a+' vezes '+b+' como '+(a*10>0? (Math.floor(a/10)*10)+' vezes '+b+' mais '+(a%10)+' vezes '+b : '')+'.'; }
+      else { a=mathRnd(6,15); b=mathRnd(3,9); var prod=a*b; q.q='Quanto é '+prod+' dividido por '+b+'?'; q.qText=prod+' ÷ '+b+' = ?'; q.answer=a; q.explain=prod+' dividido por '+b+' é '+a+', porque '+b+' vezes '+a+' é '+prod+'.'; }
+    } else {
+      if(Math.random()<0.5){ a=mathRnd(12,29); b=mathRnd(6,15); q.q='Quanto é '+a+' vezes '+b+'?'; q.qText=a+' × '+b+' = ?'; q.answer=a*b; q.explain=a+' vezes '+b+' é '+mathFmt(a*b)+': quebra o '+b+' em '+(Math.floor(b/10)*10)+' mais '+(b%10)+' e soma as partes.'; }
+      else { a=mathRnd(12,29); b=mathRnd(6,15); var prodA=a*b; q.q='Quanto é '+prodA+' dividido por '+b+'?'; q.qText=prodA+' ÷ '+b+' = ?'; q.answer=a; q.explain=prodA+' dividido por '+b+' é '+a+', porque '+b+' vezes '+a+' é '+prodA+'.'; }
+    }
   } else if(topicId==='fracoes'){
-    var kind=mathRnd(0,2);
-    if(kind===0){ b=mathRnd(2,50)*2; q.q='Quanto é a metade de '+b+'?'; q.qText='metade de '+b+' = ?'; q.answer=b/2; q.explain='Metade de '+b+' é '+mathFmt(b/2)+': divide '+b+' por 2.'; }
-    else if(kind===1){ b=mathRnd(1,20)*3; q.q='Quanto é um terço de '+b+'?'; q.qText='1/3 de '+b+' = ?'; q.answer=b/3; q.explain='Um terço de '+b+' é '+mathFmt(b/3)+': divide '+b+' por 3.'; }
-    else { b=mathRnd(1,15)*4; q.q='Quanto é três quartos de '+b+'?'; q.qText='3/4 de '+b+' = ?'; q.answer=b*3/4; q.explain='Três quartos de '+b+': divide '+b+' por 4, que dá '+mathFmt(b/4)+', e multiplica por 3, que dá '+mathFmt(b*3/4)+'.'; }
+    if(nivel==='avancado'){
+      var fr=[[2,3],[3,5],[5,6],[3,4],[4,5]][mathRnd(0,4)];
+      b=fr[1]*mathRnd(3,12);
+      q.q='Quanto é '+fr[0]+'/'+fr[1]+' de '+b+'?'; q.qText=fr[0]+'/'+fr[1]+' de '+b+' = ?'; q.answer=b/fr[1]*fr[0];
+      q.explain='Divide '+b+' por '+fr[1]+', que dá '+mathFmt(b/fr[1])+', e multiplica por '+fr[0]+': dá '+mathFmt(b/fr[1]*fr[0])+'.';
+    } else {
+      var kind=mathRnd(0,2);
+      if(kind===0){ b=mathRnd(2,50)*2; q.q='Quanto é a metade de '+b+'?'; q.qText='metade de '+b+' = ?'; q.answer=b/2; q.explain='Metade de '+b+' é '+mathFmt(b/2)+': divide '+b+' por 2.'; }
+      else if(kind===1){ b=mathRnd(1,20)*3; q.q='Quanto é um terço de '+b+'?'; q.qText='1/3 de '+b+' = ?'; q.answer=b/3; q.explain='Um terço de '+b+' é '+mathFmt(b/3)+': divide '+b+' por 3.'; }
+      else { b=mathRnd(1,15)*4; q.q='Quanto é três quartos de '+b+'?'; q.qText='3/4 de '+b+' = ?'; q.answer=b*3/4; q.explain='Três quartos de '+b+': divide '+b+' por 4, que dá '+mathFmt(b/4)+', e multiplica por 3, que dá '+mathFmt(b*3/4)+'.'; }
+    }
   } else if(topicId==='decimais'){
-    a=Math.round(mathRnd(11,99)/10*10)/10; b=Math.round(mathRnd(11,99)/10*10)/10;
-    a=mathRnd(11,99)/10; b=mathRnd(11,99)/10;
-    if(Math.random()<0.5){ q.q='Quanto é '+mathFmt(a)+' mais '+mathFmt(b)+'?'; q.qText=mathFmt(a)+' + '+mathFmt(b)+' = ?'; q.answer=Math.round((a+b)*10)/10; q.explain=mathFmt(a)+' mais '+mathFmt(b)+' é '+mathFmt(a+b)+': alinha as vírgulas e soma.'; }
-    else { if(b>a){ var t2=a; a=b; b=t2; } q.q='Quanto é '+mathFmt(a)+' menos '+mathFmt(b)+'?'; q.qText=mathFmt(a)+' - '+mathFmt(b)+' = ?'; q.answer=Math.round((a-b)*10)/10; q.explain=mathFmt(a)+' menos '+mathFmt(b)+' é '+mathFmt(a-b)+'.'; }
+    if(nivel==='avancado'){
+      a=mathRnd(105,999)/100; b=mathRnd(105,999)/100;
+      if(Math.random()<0.5){ q.q='Quanto é '+mathFmt(a)+' mais '+mathFmt(b)+'?'; q.qText=mathFmt(a)+' + '+mathFmt(b)+' = ?'; q.answer=Math.round((a+b)*100)/100; q.explain=mathFmt(a)+' mais '+mathFmt(b)+' é '+mathFmt(Math.round((a+b)*100)/100)+': alinha as vírgulas e soma casa por casa.'; }
+      else { if(b>a){ var t2=a; a=b; b=t2; } q.q='Quanto é '+mathFmt(a)+' menos '+mathFmt(b)+'?'; q.qText=mathFmt(a)+' - '+mathFmt(b)+' = ?'; q.answer=Math.round((a-b)*100)/100; q.explain=mathFmt(a)+' menos '+mathFmt(b)+' é '+mathFmt(Math.round((a-b)*100)/100)+'.'; }
+    } else {
+      a=mathRnd(11,99)/10; b=mathRnd(11,99)/10;
+      if(Math.random()<0.5){ q.q='Quanto é '+mathFmt(a)+' mais '+mathFmt(b)+'?'; q.qText=mathFmt(a)+' + '+mathFmt(b)+' = ?'; q.answer=Math.round((a+b)*10)/10; q.explain=mathFmt(a)+' mais '+mathFmt(b)+' é '+mathFmt(a+b)+': alinha as vírgulas e soma.'; }
+      else { if(b>a){ var t3=a; a=b; b=t3; } q.q='Quanto é '+mathFmt(a)+' menos '+mathFmt(b)+'?'; q.qText=mathFmt(a)+' - '+mathFmt(b)+' = ?'; q.answer=Math.round((a-b)*10)/10; q.explain=mathFmt(a)+' menos '+mathFmt(b)+' é '+mathFmt(a-b)+'.'; }
+    }
   } else if(topicId==='porcentagem'){
-    var pct=[10,20,25,50][mathRnd(0,3)]; b=mathRnd(2,20)*10;
-    q.q='Quanto é '+pct+' por cento de '+b+'?'; q.qText=pct+'% de '+b+' = ?'; q.answer=pct/100*b; q.explain=pct+'% de '+b+' é '+mathFmt(pct/100*b)+': divide '+b+' por 100 e multiplica por '+pct+'.';
+    if(nivel==='avancado' && Math.random()<0.5){
+      var pctA=[15,20,25,30,40][mathRnd(0,4)]; b=mathRnd(4,30)*20;
+      q.q='Um jogo custa '+b+' reais e está com '+pctA+' por cento de desconto. Quanto você paga?';
+      q.qText=b+' com '+pctA+'% de desconto = ?'; q.answer=b-(pctA/100*b);
+      q.explain=pctA+'% de '+b+' é '+mathFmt(pctA/100*b)+' de desconto. '+b+' menos '+mathFmt(pctA/100*b)+' é '+mathFmt(b-(pctA/100*b))+' reais.';
+    } else {
+      var pct = nivel==='avancado' ? [15,30,40,75][mathRnd(0,3)] : [10,20,25,50][mathRnd(0,3)];
+      b = nivel==='avancado' ? mathRnd(2,20)*20 : mathRnd(2,20)*10;
+      q.q='Quanto é '+pct+' por cento de '+b+'?'; q.qText=pct+'% de '+b+' = ?'; q.answer=pct/100*b; q.explain=pct+'% de '+b+' é '+mathFmt(pct/100*b)+': divide '+b+' por 100 e multiplica por '+pct+'.';
+    }
   } else if(topicId==='potencias'){
-    if(Math.random()<0.5){ a=mathRnd(2,9); q.q='Quanto é '+a+' ao quadrado?'; q.qText=a+'² = ?'; q.answer=a*a; q.explain=a+' ao quadrado é '+a+' vezes '+a+', que é '+mathFmt(a*a)+'.'; }
-    else { a=mathRnd(2,9); q.q='Quanto é a raiz quadrada de '+(a*a)+'?'; q.qText='√'+(a*a)+' = ?'; q.answer=a; q.explain='A raiz quadrada de '+(a*a)+' é '+a+', porque '+a+' vezes '+a+' é '+(a*a)+'.'; }
+    var pk=mathRnd(0,2);
+    if(pk===0){ a=mathRnd(2,15); q.q='Quanto é '+a+' ao quadrado?'; q.qText=a+'² = ?'; q.answer=a*a; q.explain=a+' ao quadrado é '+a+' vezes '+a+', que é '+mathFmt(a*a)+'.'; }
+    else if(pk===1){ a=mathRnd(2,9); q.q='Quanto é '+a+' ao cubo?'; q.qText=a+'³ = ?'; q.answer=a*a*a; q.explain=a+' ao cubo é '+a+' vezes '+a+' vezes '+a+', que é '+mathFmt(a*a*a)+'.'; }
+    else { a=mathRnd(2,15); q.q='Quanto é a raiz quadrada de '+(a*a)+'?'; q.qText='√'+(a*a)+' = ?'; q.answer=a; q.explain='A raiz quadrada de '+(a*a)+' é '+a+', porque '+a+' vezes '+a+' é '+(a*a)+'.'; }
   } else if(topicId==='equacoes1'){
-    a=mathRnd(2,9); var x0=mathRnd(2,12); b=mathRnd(1,20); c=a*x0+b;
+    a=mathRnd(2,12); var x0=mathRnd(2,15); b=mathRnd(1,30); c=a*x0+b;
     q.q='Quanto vale x em '+a+'x mais '+b+' é igual a '+c+'?'; q.qText=a+'x + '+b+' = '+c; q.answer=x0; q.explain='Passa o '+b+' para o outro lado: '+a+'x = '+c+' - '+b+' = '+mathFmt(c-b)+'. Divide por '+a+': x = '+x0+'.';
   } else if(topicId==='equacoes2'){
-    var r1=mathRnd(1,9), r2=mathRnd(1,9);
+    var r1=mathRnd(1,12), r2=mathRnd(1,12);
     var bb=-(r1+r2), cc=r1*r2;
     var bs=bb>=0?'+ '+bb:'- '+Math.abs(bb);
     var cs=cc>=0?'+ '+cc:'- '+Math.abs(cc);
     q.q='Quais são as raízes de x ao quadrado '+bs+'x '+cs+' é igual a zero? Fala as duas.'; q.qText='x² '+bs+'x '+cs+' = 0'; q.answer={roots:[r1,r2]}; q.explain='Pela soma e produto: as raízes somam '+mathFmt(-bb)+' e multiplicam '+mathFmt(cc)+', então são '+mathFmt(Math.min(r1,r2))+' e '+mathFmt(Math.max(r1,r2))+'.';
   } else if(topicId==='geometria'){
-    var gk=mathRnd(0,2);
-    if(gk===0){ a=mathRnd(2,12); b=mathRnd(2,12); q.q='Qual é a área de um retângulo de '+a+' por '+b+'?'; q.qText='Área: '+a+' × '+b; q.answer=a*b; q.explain='A área do retângulo é base vezes altura: '+a+' vezes '+b+' é '+mathFmt(a*b)+'.'; }
-    else if(gk===1){ a=mathRnd(2,12); q.q='Qual é o perímetro de um quadrado de lado '+a+'?'; q.qText='Perímetro: lado '+a; q.answer=4*a; q.explain='O perímetro do quadrado é 4 vezes o lado: 4 vezes '+a+' é '+mathFmt(4*a)+'.'; }
-    else { a=mathRnd(2,9); q.q='Qual é a área de um quadrado de lado '+a+'?'; q.qText='Área: lado '+a; q.answer=a*a; q.explain='A área do quadrado é lado vezes lado: '+a+' vezes '+a+' é '+mathFmt(a*a)+'.'; }
+    if(nivel==='avancado'){
+      var gkA=mathRnd(0,2);
+      if(gkA===0){ a=mathRnd(4,20)*2; b=mathRnd(3,15); q.q='Qual é a área de um triângulo de base '+a+' e altura '+b+'?'; q.qText='Área triângulo: base '+a+', altura '+b; q.answer=a*b/2; q.explain='A área do triângulo é base vezes altura dividido por 2: '+a+' vezes '+b+' é '+mathFmt(a*b)+', dividido por 2 dá '+mathFmt(a*b/2)+'.'; }
+      else if(gkA===1){ a=mathRnd(6,30); b=mathRnd(4,25); q.q='Qual é o perímetro de um retângulo de '+a+' por '+b+'?'; q.qText='Perímetro: '+a+' × '+b; q.answer=2*(a+b); q.explain='O perímetro soma os quatro lados: 2 vezes ('+a+' mais '+b+') é '+mathFmt(2*(a+b))+'.'; }
+      else { a=mathRnd(6,25); b=mathRnd(4,20); q.q='Qual é a área de um retângulo de '+a+' por '+b+'?'; q.qText='Área: '+a+' × '+b; q.answer=a*b; q.explain='A área do retângulo é base vezes altura: '+a+' vezes '+b+' é '+mathFmt(a*b)+'.'; }
+    } else {
+      var gk=mathRnd(0,2);
+      if(gk===0){ a=mathRnd(2,12); b=mathRnd(2,12); q.q='Qual é a área de um retângulo de '+a+' por '+b+'?'; q.qText='Área: '+a+' × '+b; q.answer=a*b; q.explain='A área do retângulo é base vezes altura: '+a+' vezes '+b+' é '+mathFmt(a*b)+'.'; }
+      else if(gk===1){ a=mathRnd(2,12); q.q='Qual é o perímetro de um quadrado de lado '+a+'?'; q.qText='Perímetro: lado '+a; q.answer=4*a; q.explain='O perímetro do quadrado é 4 vezes o lado: 4 vezes '+a+' é '+mathFmt(4*a)+'.'; }
+      else { a=mathRnd(2,9); q.q='Qual é a área de um quadrado de lado '+a+'?'; q.qText='Área: lado '+a; q.answer=a*a; q.explain='A área do quadrado é lado vezes lado: '+a+' vezes '+a+' é '+mathFmt(a*a)+'.'; }
+    }
   } else if(topicId==='volume'){
-    if(Math.random()<0.5){ a=mathRnd(2,6); q.q='Qual é o volume de um cubo de lado '+a+'?'; q.qText='Volume: lado '+a; q.answer=a*a*a; q.explain='O volume do cubo é lado vezes lado vezes lado: '+a+' vezes '+a+' vezes '+a+' é '+mathFmt(a*a*a)+'.'; }
-    else { a=mathRnd(2,6); b=mathRnd(2,6); c=mathRnd(2,6); q.q='Qual é o volume de um paralelepípedo de '+a+' por '+b+' por '+c+'?'; q.qText='Volume: '+a+' × '+b+' × '+c; q.answer=a*b*c; q.explain='O volume é comprimento vezes largura vezes altura: '+a+' vezes '+b+' vezes '+c+' é '+mathFmt(a*b*c)+'.'; }
+    if(Math.random()<0.5){ a=mathRnd(2,9); q.q='Qual é o volume de um cubo de lado '+a+'?'; q.qText='Volume: lado '+a; q.answer=a*a*a; q.explain='O volume do cubo é lado vezes lado vezes lado: '+a+' vezes '+a+' vezes '+a+' é '+mathFmt(a*a*a)+'.'; }
+    else { a=mathRnd(2,9); b=mathRnd(2,9); c=mathRnd(2,9); q.q='Qual é o volume de um paralelepípedo de '+a+' por '+b+' por '+c+'?'; q.qText='Volume: '+a+' × '+b+' × '+c; q.answer=a*b*c; q.explain='O volume é comprimento vezes largura vezes altura: '+a+' vezes '+b+' vezes '+c+' é '+mathFmt(a*b*c)+'.'; }
   } else if(topicId==='medidas'){
-    var mk=mathRnd(0,3);
-    if(mk===0){ a=mathRnd(1,9); q.q='Quantos centímetros tem '+a+' metros?'; q.qText=a+' m = ? cm'; q.answer=a*100; q.explain='1 metro tem 100 centímetros, então '+a+' metros têm '+mathFmt(a*100)+' centímetros.'; }
-    else if(mk===1){ a=mathRnd(1,9); q.q='Quantos minutos tem '+a+' horas?'; q.qText=a+' h = ? min'; q.answer=a*60; q.explain='1 hora tem 60 minutos, então '+a+' horas têm '+mathFmt(a*60)+' minutos.'; }
-    else if(mk===2){ a=mathRnd(1,9); q.q='Quantos gramas tem '+a+' quilos?'; q.qText=a+' kg = ? g'; q.answer=a*1000; q.explain='1 quilo tem 1000 gramas, então '+a+' quilos têm '+mathFmt(a*1000)+' gramas.'; }
-    else { a=mathRnd(1,9); q.q='Quantos mililitros tem '+a+' litros?'; q.qText=a+' L = ? mL'; q.answer=a*1000; q.explain='1 litro tem 1000 mililitros, então '+a+' litros têm '+mathFmt(a*1000)+' mililitros.'; }
+    if(nivel==='basico'){
+      if(Math.random()<0.5){ a=mathRnd(1,9); q.q='Quantos centímetros tem '+a+' metros?'; q.qText=a+' m = ? cm'; q.answer=a*100; q.explain='1 metro tem 100 centímetros, então '+a+' metros têm '+mathFmt(a*100)+' centímetros.'; }
+      else { a=mathRnd(1,9); q.q='Quantos minutos tem '+a+' horas?'; q.qText=a+' h = ? min'; q.answer=a*60; q.explain='1 hora tem 60 minutos, então '+a+' horas têm '+mathFmt(a*60)+' minutos.'; }
+    } else {
+      var mk=mathRnd(0,3);
+      if(mk===0){ a=mathRnd(1,9); q.q='Quantos gramas tem '+a+' quilos?'; q.qText=a+' kg = ? g'; q.answer=a*1000; q.explain='1 quilo tem 1000 gramas, então '+a+' quilos têm '+mathFmt(a*1000)+' gramas.'; }
+      else if(mk===1){ a=mathRnd(1,9); q.q='Quantos mililitros tem '+a+' litros?'; q.qText=a+' L = ? mL'; q.answer=a*1000; q.explain='1 litro tem 1000 mililitros, então '+a+' litros têm '+mathFmt(a*1000)+' mililitros.'; }
+      else if(mk===2){ a=mathRnd(1,12); q.q='Quantos metros tem '+a+' quilômetros?'; q.qText=a+' km = ? m'; q.answer=a*1000; q.explain='1 quilômetro tem 1000 metros, então '+a+' quilômetros têm '+mathFmt(a*1000)+' metros.'; }
+      else { a=mathRnd(1,5); b=[15,20,30,45][mathRnd(0,3)]; q.q='Quantos minutos tem '+a+' horas e '+b+' minutos?'; q.qText=a+' h '+b+' min = ? min'; q.answer=a*60+b; q.explain=a+' horas são '+mathFmt(a*60)+' minutos, mais '+b+' dá '+mathFmt(a*60+b)+' minutos.'; }
+    }
   } else { /* problemas */
     var names=['Ana','Pedro','Maria','João','Lucas','Lara'];
-    var objs=[['balas','balas'],['maçãs','maçãs'],['figurinhas','figurinhas'],['bolinhas de gude','bolinhas']];
-    var nm=names[mathRnd(0,names.length-1)], ob=objs[mathRnd(0,objs.length-1)];
-    var pk=mathRnd(0,2);
-    if(pk===0){ a=mathRnd(3,30); b=mathRnd(2,20); q.q=nm+' tem '+a+' '+ob[0]+' e ganha '+b+'. Com quantas '+ob[1]+' ela fica?'; q.qText=nm+': '+a+' + '+b; q.answer=a+b; q.explain=nm+' tinha '+a+' e ganhou '+b+': '+a+' mais '+b+' é '+mathFmt(a+b)+'.'; }
-    else if(pk===1){ a=mathRnd(10,50); b=mathRnd(2,9); if(a<b){ var t3=a; a=b; b=t3; } q.q=nm+' tinha '+a+' reais e gastou '+b+'. Quantos reais sobraram?'; q.qText=nm+': '+a+' - '+b; q.answer=a-b; q.explain=nm+' tinha '+a+' e gastou '+b+': '+a+' menos '+b+' é '+mathFmt(a-b)+'.'; }
-    else { a=mathRnd(2,9); b=mathRnd(2,9); var prod2=a*b; q.q='Uma caixa tem '+b+' bombons. Quantos bombons há em '+a+' caixas?'; q.qText=a+' × '+b; q.answer=prod2; q.explain='Cada caixa tem '+b+', e são '+a+' caixas: '+a+' vezes '+b+' é '+mathFmt(prod2)+'.'; }
+    var nm=names[mathRnd(0,names.length-1)];
+    if(nivel==='basico'){
+      var objs=[['balas','balas'],['maçãs','maçãs'],['figurinhas','figurinhas'],['bolinhas de gude','bolinhas']];
+      var ob=objs[mathRnd(0,objs.length-1)];
+      var pk=mathRnd(0,2);
+      if(pk===0){ a=mathRnd(3,20); b=mathRnd(2,15); q.q=nm+' tem '+a+' '+ob[0]+' e ganha '+b+'. Com quantas '+ob[1]+' ela fica?'; q.qText=nm+': '+a+' + '+b; q.answer=a+b; q.explain=nm+' tinha '+a+' e ganhou '+b+': '+a+' mais '+b+' é '+mathFmt(a+b)+'.'; }
+      else if(pk===1){ a=mathRnd(10,30); b=mathRnd(2,9); q.q=nm+' tinha '+a+' reais e gastou '+b+'. Quantos reais sobraram?'; q.qText=nm+': '+a+' - '+b; q.answer=a-b; q.explain=nm+' tinha '+a+' e gastou '+b+': '+a+' menos '+b+' é '+mathFmt(a-b)+'.'; }
+      else { a=mathRnd(2,9); b=mathRnd(2,9); var prod2=a*b; q.q='Uma caixa tem '+b+' bombons. Quantos bombons há em '+a+' caixas?'; q.qText=a+' × '+b; q.answer=prod2; q.explain='Cada caixa tem '+b+', e são '+a+' caixas: '+a+' vezes '+b+' é '+mathFmt(prod2)+'.'; }
+    } else if(nivel==='medio'){
+      var pkM=mathRnd(0,2);
+      if(pkM===0){ a=mathRnd(3,8); b=mathRnd(2,9); c=mathRnd(50,200); if(c<a*b) c=a*b+mathRnd(10,60);
+        q.q=nm+' comprou '+a+' cadernos de '+b+' reais cada e pagou com '+c+' reais. Quanto recebeu de troco?';
+        q.qText=nm+': '+c+' - '+a+' × '+b; q.answer=c-a*b;
+        q.explain=a+' cadernos de '+b+' reais custam '+mathFmt(a*b)+' reais. '+c+' menos '+mathFmt(a*b)+' é '+mathFmt(c-a*b)+' reais de troco.'; }
+      else if(pkM===1){ a=mathRnd(4,12); b=mathRnd(3,9); q.q='Uma turma tem '+a+' fileiras com '+b+' carteiras em cada fileira. Quantas carteiras há na sala?';
+        q.qText=a+' × '+b; q.answer=a*b; q.explain=a+' fileiras de '+b+' carteiras: '+a+' vezes '+b+' é '+mathFmt(a*b)+' carteiras.'; }
+      else { a=mathRnd(6,20)*5; q.q=nm+' juntou '+a+' reais e gastou a metade num jogo. Quantos reais sobraram?';
+        q.qText=a+' - metade'; q.answer=a/2; q.explain='A metade de '+a+' é '+mathFmt(a/2)+'. Sobraram '+mathFmt(a/2)+' reais.'; }
+    } else {
+      var pkA=mathRnd(0,2);
+      if(pkA===0){ a=mathRnd(80,300); b=mathRnd(3,9); c=mathRnd(4,15); if(a<b*c) a=b*c+mathRnd(20,120);
+        q.q=nm+' tinha '+a+' reais, comprou '+b+' livros de '+c+' reais cada e depois ganhou 25 reais da avó. Com quanto ficou?';
+        q.qText=nm+': '+a+' - '+b+' × '+c+' + 25'; q.answer=a-b*c+25;
+        q.explain='Os livros custaram '+b+' vezes '+c+', que é '+mathFmt(b*c)+' reais. '+a+' menos '+mathFmt(b*c)+' é '+mathFmt(a-b*c)+', mais 25 dá '+mathFmt(a-b*c+25)+' reais.'; }
+      else if(pkA===1){ var n1=mathRnd(5,10), n2=mathRnd(5,10), n3=15-(n1+n2)%3; if(n3>10) n3-=3; if(n3<4) n3+=3;
+        q.q=nm+' tirou notas '+n1+', '+n2+' e '+n3+' nas provas. Qual foi a média das três notas?';
+        q.qText='média de '+n1+', '+n2+', '+n3; q.answer=(n1+n2+n3)/3;
+        q.explain='Soma as notas: '+n1+' mais '+n2+' mais '+n3+' é '+mathFmt(n1+n2+n3)+'. Divide por 3: a média é '+mathFmt((n1+n2+n3)/3)+'.'; }
+      else { a=mathRnd(4,9); b=mathRnd(6,15); c=mathRnd(2,8);
+        q.q='Um ônibus leva '+a+' grupos de '+b+' alunos e ainda sobram '+c+' lugares vazios. Quantos lugares tem o ônibus?';
+        q.qText=a+' × '+b+' + '+c; q.answer=a*b+c;
+        q.explain=a+' grupos de '+b+' são '+mathFmt(a*b)+' alunos. Mais '+c+' lugares vazios: '+mathFmt(a*b+c)+' lugares.'; }
+    }
   }
   return q;
 }
@@ -3165,8 +3574,8 @@ function mathAskAI(problem){
     if(typeof fetch!=='function'){ finish({ok:false, reason:'network'}); return; }
     try{
       fetch(BARA_API+'/api/chat',{method:'POST',headers:baraAuthHeaders(),body:JSON.stringify({
-        message:'Resolva passo a passo, em português simples, este problema de matemática: '+problem+'. Responda só com a explicação e o resultado final.',
-        lang:'pt', spokenLang:'pt', history:[], userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:false, gender:(S.user&&S.user.gender)||null})})
+        message:'Resolva passo a passo, em português simples e gentil (público de 8 anos para cima e adultos), no nível '+nivelInfo(mathLevel()).nome+' de matemática, este problema: '+problem+'. Responda só com a explicação e o resultado final.',
+        lang:'pt', nivel:mathLevel(), nivelMatematica:mathLevel(), spokenLang:'pt', history:[], userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:false, gender:(S.user&&S.user.gender)||null})})
       .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }).catch(function(){ return {status:r.status, j:null}; }); })
       .then(function(res){
         if(res.status===200 && res.j && (res.j.reply_pt||res.j.reply_lang)) finish({ok:true, text:res.j.reply_pt||res.j.reply_lang});
@@ -3221,13 +3630,15 @@ function mathStartSolve(){
   S.mode='math'; S.mathSub='solve'; S.waiting=true; S.mathTopic=null;
   setStageAnswerControls(true);
   mathHideResult();
-  $('stageTitle').textContent='🔢 Resolver com a Bara';
-  $('stageHint').textContent='Fale o problema ou digite. A Bara resolve passo a passo.';
+  $('stageTitle').textContent='🔢 Resolver com a Bara — '+MATH_NIVEIS[mathLevel()].icone+' '+MATH_NIVEIS[mathLevel()].nome;
+  $('stageHint').textContent='Fale o problema ou digite. A Bara resolve passo a passo, no seu nível ('+MATH_NIVEIS[mathLevel()].nome+'). '+nivelProgressoTexto('matematica')+'.';
+  renderNivelUI();
   $('ansInput').value=''; $('stageLive').textContent='';
   $('ansInput').placeholder='Ou digite o problema aqui... Ex.: 12 × 8';
   show('stageScreen'); updateScore();
   $('stageStatus').textContent='🔊 Fala o problema que eu resolvo!';
-  bubble('Fala o problema que eu resolvo! <b>Ex.: quanto é 12 vezes 8?</b>', 'Pode ser conta, fração, porcentagem, equação ou geometria.');
+  var exemplo = mathLevel()==='basico' ? 'quanto é 12 mais 8?' : (mathLevel()==='medio' ? 'quanto é a metade de 36?' : 'quanto vale x em 2x mais 5 igual a 15?');
+  bubble('Fala o problema que eu resolvo! <b>Ex.: '+exemplo+'</b>', 'Pode ser conta, fração, porcentagem, equação ou geometria — explico no seu nível.');
   speakThenListen([['Fala o problema que eu resolvo!','pt-BR']], ['pt-BR'], [], mathSolveHeard);
 }
 function mathSolveHeard(text, spoken){
@@ -3240,7 +3651,11 @@ function mathSolveHeard(text, spoken){
     mathAddXp(5, null);
     S.mathLastResult=sol;
     var spokenSteps=sol.steps.slice();
-    var speakText='O resultado é '+sol.resultSpeech+'. '+spokenSteps.join(' ');
+    var avisoNivel='';
+    if(sol.topic && MATH_NIVEIS[mathLevel()].topics.indexOf(sol.topic)<0){
+      avisoNivel='Esse problema é do nível '+nivelInfo(nivelDoTopico(sol.topic)).nome+', mas eu explico devagarinho para você. ';
+    }
+    var speakText=avisoNivel+'O resultado é '+sol.resultSpeech+'. '+spokenSteps.join(' ');
     noteBaraSpeech(speakText);
     $('stageStatus').textContent='🔊 Explicando o resultado...';
     bubble('✅ <b>'+esc(sol.result)+'</b>', 'Resolvido! +5 XP. Fala outro problema!');
@@ -3294,6 +3709,13 @@ function mathListenAgain(){
 /* ---------- aula curta por tópico ---------- */
 function mathStartLesson(topicId){
   var tp=MATH_TOPICS[topicId]; if(!tp) return;
+  if(MATH_NIVEIS[mathLevel()].topics.indexOf(topicId)<0){
+    showMathHome();
+    var msgAula='Esse assunto é do nível '+nivelInfo(nivelDoTopico(topicId)).nome+'. Você está no '+nivelInfo(mathLevel()).nome+' — escolhe um assunto daqui ou muda de nível quando quiser!';
+    bubble('🎓 <b>'+esc(msgAula)+'</b>');
+    speakParts([[msgAula,'pt-BR']]);
+    return;
+  }
   var ls=MATH_LESSONS[topicId]; if(!ls) return;
   /* Aula é a Bara ensinando, sem esperar resposta: fecha qualquer
      microfone/turno anterior, invalida abertura de microfone atrasada
@@ -3321,7 +3743,15 @@ function mathStartLesson(topicId){
 /* ---------- treino por nível e tópico ---------- */
 function mathStartTrain(topicId){
   var m=getMath(); if(!m) return;
-  var levelId=m.level||'kid';
+  var levelId=mathLevel();
+  if(MATH_NIVEIS[levelId].topics.indexOf(topicId)<0){
+    showMathHome();
+    var msgTreino='Esse treino é do nível '+nivelInfo(nivelDoTopico(topicId)).nome+'. Você está no '+nivelInfo(levelId).nome+' — escolhe um treino daqui ou muda de nível quando quiser!';
+    bubble('🎓 <b>'+esc(msgTreino)+'</b>');
+    speakParts([[msgTreino,'pt-BR']]);
+    return;
+  }
+  S.roundSeq=(S.roundSeq||0)+1;
   stopMic(); stopBaraSpeech(); S.turnToken++; S.onHeard=null;
   S.mode='math'; S.mathSub='train'; S.mathTopic=topicId; S.waiting=true;
   setStageAnswerControls(true);
@@ -3329,8 +3759,9 @@ function mathStartTrain(topicId){
   S.items=[];
   for(var i=0;i<10;i++) S.items.push(mathGenQuestion(topicId, levelId));
   mathHideResult();
-  $('stageTitle').textContent='🔢 Treino: '+MATH_TOPICS[topicId].name;
-  $('stageHint').textContent='Responda falando ou digitando. Cada acerto vale +10 XP.';
+  $('stageTitle').textContent='🔢 Treino: '+MATH_TOPICS[topicId].name+' — '+MATH_NIVEIS[levelId].icone+' '+MATH_NIVEIS[levelId].nome;
+  $('stageHint').textContent='Responda falando ou digitando. Cada acerto vale +10 XP. '+nivelProgressoTexto('matematica')+'.';
+  renderNivelUI();
   $('ansInput').value=''; $('stageLive').textContent='';
   $('ansInput').placeholder='Ou digite sua resposta aqui...';
   show('stageScreen'); updateScore();
@@ -3348,6 +3779,7 @@ function mathTrainTurn(){
   speakThenListen([[q.q,'pt-BR']], ['pt-BR'], expected, function(heard){ mathCheckTrain(heard, q); });
 }
 function mathCheckTrain(heard, q){
+  var rs=S.roundSeq||0;
   var res=mathCheckAnswer(heard, q);
   var tp=getMathTopic(S.mathTopic);
   diagLog('matemática treino: ouvi "'+heard+'" | esperava "'+mathAnswerText(q)+'" -> '+(res.ok?'CERTO':'ERRADO'));
@@ -3356,13 +3788,14 @@ function mathCheckTrain(heard, q){
     if(tp){ tp.ok=(tp.ok||0)+1; }
     mathAddXp(10, S.mathTopic);
     var pr=PRAISE[Math.floor(Math.random()*PRAISE.length)];
-    var msg=pr+'A resposta é '+mathAnswerSpeech(q)+'! +10 XP!';
+    var oferta=registrarAcertoNivel('matematica');
+    var msg=pr+'A resposta é '+mathAnswerSpeech(q)+'! +10 XP!'+(oferta ? ' '+ofertaTexto(oferta) : '');
     $('stageStatus').textContent='✅ Certo!';
     bubble('✅ '+msg);
     mathShowResult('Certo! 🎉', mathAnswerText(q), [q.explain]);
     S.onHeard=null;
     noteBaraSpeech(msg);
-    speakParts([[msg,'pt-BR']]).then(function(){ if(S.mode==='math' && S.mathSub==='train'){ S.idx++; mathTrainTurn(); } });
+    speakParts([[msg,'pt-BR']]).then(function(){ if((S.roundSeq||0)!==rs) return; if(S.mode==='math' && S.mathSub==='train'){ S.idx++; mathTrainTurn(); } });
   } else {
     S.err++; S.streak++;
     if(tp){ tp.err=(tp.err||0)+1; }
@@ -3382,7 +3815,7 @@ function mathCheckTrain(heard, q){
     bubble('❌ <b>Resposta certa: '+esc(mathAnswerText(q))+'</b>', 'Você disse: '+esc(heard)+' — '+esc(q.explain));
     mathShowResult('Resposta certa', mathAnswerText(q), ['Você disse: '+(res.got===null?'não entendi':mathFmt(res.got))+'.', q.explain]);
     noteBaraSpeech(corrMsg);
-    speakParts([[corrMsg,'pt-BR']]).then(function(){ if(S.mode==='math' && S.mathSub==='train'){ S.idx++; mathTrainTurn(); } });
+    speakParts([[corrMsg,'pt-BR']]).then(function(){ if((S.roundSeq||0)!==rs) return; if(S.mode==='math' && S.mathSub==='train'){ S.idx++; mathTrainTurn(); } });
   }
   updateScore();
 }
@@ -3396,8 +3829,10 @@ function mathEndTrain(){
   var msg = S.ok>=Math.ceil(total*0.7)
     ? 'Muito bem, '+g('menino','menina')+'! Você acertou '+S.ok+' de '+total+' e ganhou '+S.xpRound+' XP! '+mathStarsText(stars)
     : 'Você acertou '+S.ok+' de '+total+' e ganhou '+S.xpRound+' XP. '+mathStarsText(stars)+' Vamos treinar de novo?';
+  if(S.ofertaNivel) msg += ' '+ofertaTexto(S.ofertaNivel);
+  else msg += ' '+nivelProgressoTexto('matematica')+'.';
   bubble(msg);
-  mathShowResult('Fim do treino', mathStarsText(stars), ['Acertos: '+S.ok+' de '+total+'.', 'XP ganho: '+S.xpRound+'.']);
+  mathShowResult('Fim do treino', mathStarsText(stars), ['Acertos: '+S.ok+' de '+total+'.', 'XP ganho: '+S.xpRound+'.', nivelProgressoTexto('matematica')+'.']);
   $('stageStatus').textContent='Treino completo! 🎉';
   $('stageHint').textContent='Toque em Sair para voltar à matemática.';
   noteBaraSpeech(msg);
@@ -3407,20 +3842,21 @@ function mathEndTrain(){
 /* ---------- tela inicial da matemática ---------- */
 function mathSetLevel(levelId){
   var m=getMath(); if(!m) return;
-  m.level=levelId; saveUser();
+  /* v3.0: nivel Basico/Medio/Avancado (nomes antigos por idade mapeados) */
+  var nivel = nivelValido(levelId) ? levelId
+    : (levelId==='junior' ? 'medio' : (levelId==='teen' || levelId==='adult') ? 'avancado' : 'basico');
+  setMathLevel(nivel);
   renderMathHome();
 }
 function renderMathHome(){
   var m=getMath(); if(!m) return;
   $('mathXpPill').textContent=m.xp||0;
   $('mathLvlPill').textContent=levelOf(m.xp||0);
-  var levelId=m.level||'kid';
-  var lv=MATH_LEVELS[levelId];
-  $('mathLevelName').textContent=lv.name+' ('+lv.ages+')';
+  var levelId=mathLevel();
+  var lv=MATH_NIVEIS[levelId];
+  $('mathLevelName').textContent=lv.icone+' '+lv.nome;
   $('mathLevelDesc').textContent=lv.desc;
-  document.querySelectorAll('#mathLevelRow .lang').forEach(function(b){
-    b.classList.toggle('on', b.getAttribute('data-mlevel')===levelId);
-  });
+  renderNivelUI();
   var html='';
   lv.topics.forEach(function(tid){
     var tp=MATH_TOPICS[tid];
@@ -3547,8 +3983,17 @@ function enterApp(greet){
 $('langRow').addEventListener('click', function(e){
   var b=e.target.closest('[data-lang]'); if(!b) return;
   S.lang=b.getAttribute('data-lang');
-  document.querySelectorAll('#langRow .lang').forEach(function(x){ x.classList.toggle('on', x===b); });
+  syncLangRow(); /* cada lingua guarda o seu nivel: o seletor mostra o dela */
 });
+/* v3.0: seletor de nivel da home (por idioma) + botoes da oferta */
+$('nivelRow').addEventListener('click', function(e){
+  var b=e.target.closest('[data-nivel]'); if(!b) return;
+  setLevel(b.getAttribute('data-nivel'), S.lang);
+  var info=nivelInfo(currentLevel());
+  $('homeBubble').innerHTML=info.icone+' <b>'+esc(LANGS[S.lang].name)+' no nível '+info.nome+'.</b><small>'+esc(info.desc)+' '+esc(nivelProgressoTexto(S.lang))+'. Toque em um modo para começar.</small>';
+});
+['ofertaBtnHome','ofertaBtnStage'].forEach(function(id){ var el=$(id); if(el) el.onclick=function(){ aceitarOfertaNivel(); }; });
+['ofertaDepoisHome','ofertaDepoisStage'].forEach(function(id){ var el=$(id); if(el) el.onclick=function(){ recusarOfertaNivel(); }; });
 document.querySelectorAll('.modecard').forEach(function(card){
   card.onclick=function(){
     var m=card.getAttribute('data-mode');
@@ -3563,8 +4008,8 @@ $('moreBack').onclick=function(){ show('homeScreen'); };
 $('mathSolveBtn').onclick=function(){ mathStartSolve(); };
 $('mathBack').onclick=function(){ refreshHome(); show('homeScreen'); };
 $('mathLevelRow').addEventListener('click', function(e){
-  var b=e.target.closest('[data-mlevel]'); if(!b) return;
-  mathSetLevel(b.getAttribute('data-mlevel'));
+  var b=e.target.closest('[data-mnivel]'); if(!b) return;
+  mathSetLevel(b.getAttribute('data-mnivel'));
 });
 $('mathTopicList').addEventListener('click', function(e){
   var l=e.target.closest('[data-math-lesson]'); if(l){ mathStartLesson(l.getAttribute('data-math-lesson')); return; }
@@ -4026,6 +4471,13 @@ function ambientHandle(text){
       return ambientSayPt('É só digitar seu e-mail e sua senha aqui na tela. Nunca fala sua senha em voz alta, tá? Se ainda não tem conta, fala “criar conta”.');
     }
   }
+  /* v3.0: comando de nivel de qualquer tela ("muda para o nível médio",
+     "muda a matemática para o nível médio", "quero subir de nível"). */
+  var nivelCmd=detectNivelCommand(text);
+  if(nivelCmd){
+    if(!S.user) return ambientRequireLogin();
+    return handleNivelCommand(nivelCmd, text);
+  }
   /* Estudo completo por voz, de qualquer tela. */
   var intent=detectStudyIntent(text);
   if(!intent && /\b(monta|montar|cria|criar|prepara|preparar|quero estudar|vamos estudar|comeca um estudo|inicia um estudo)\b/.test(t) && !/\b(nao quero|nao vou|agora nao)\b/.test(t)) intent={kind:'ask'};
@@ -4085,8 +4537,8 @@ function ambientHandle(text){
   if(langCmd){
     var map={ingles:'en',english:'en',espanhol:'es',frances:'fr',italiano:'it'};
     S.lang=map[langCmd[2]];
-    try{ document.querySelectorAll('#langRow .lang').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-lang')===S.lang); }); }catch(e){}
-    return ambientSayPt('Pronto, coloquei '+LANGS[S.lang].name+'. Pode falar comigo ou pedir “monta um estudo”.');
+    syncLangRow();
+    return ambientSayPt('Pronto, coloquei '+LANGS[S.lang].name+' no nível '+nivelInfo(currentLevel()).nome+'. Pode falar comigo ou pedir “monta um estudo”.');
   }
   if(/^(repete|repita|fala de novo|diz de novo)\b/.test(t) && Ambient.lastReply){
     return ambientSayPt(Ambient.lastReply);
@@ -4096,7 +4548,7 @@ function ambientHandle(text){
     return ambientSayPt('Agora são '+now.getHours()+' horas e '+now.getMinutes()+' minutos. E aí, como está seu dia?');
   }
   if(/\b(o que voce faz|como voce funciona|me ajuda|ajuda)\b/.test(t)){
-    return ambientSayPt('Eu converso com você em qualquer tela, corrijo quando precisa e monto seu estudo. Fala por exemplo: “monta um estudo de inglês”, “quero estudar matemática” ou só conversa comigo.');
+    return ambientSayPt('Eu converso com você em qualquer tela, corrijo quando precisa e monto seu estudo no seu nível. Fala por exemplo: “monta um estudo de inglês básico”, “quero estudar matemática no nível médio”, “muda para o nível médio” ou só conversa comigo.');
   }
   /* Conversa livre de verdade, igual pessoa: IA com histórico; se a
      internet/servidor falhar, responde no modo guiado e continua ouvindo. */
@@ -4179,6 +4631,11 @@ function ambientHandle(text){
 /* ---------- ganchos de teste (jsdom) ---------- */
 window.__bara = {
   S:S, VOCAB:VOCAB, CHAT:CHAT, TRAPS:TRAPS, LANGS:LANGS,
+  NIVEIS:NIVEIS, NIVEL_META:NIVEL_META, VOCAB_NIVEL:VOCAB_NIVEL, CHAT_NIVEL:CHAT_NIVEL, TRAPS_NIVEL:TRAPS_NIVEL, MATH_NIVEIS:MATH_NIVEIS,
+  currentLevel:currentLevel, mathLevel:mathLevel, setLevel:setLevel, setMathLevel:setMathLevel,
+  registrarAcertoNivel:registrarAcertoNivel, acertosDoNivel:acertosDoNivel, nivelProgressoTexto:nivelProgressoTexto,
+  detectNivelCommand:detectNivelCommand, detectNivelNaFrase:detectNivelNaFrase, handleNivelCommand:handleNivelCommand,
+  aceitarOfertaNivel:aceitarOfertaNivel, bankFor:bankFor, renderNivelUI:renderNivelUI,
   norm:norm, stripArticles:stripArticles, similar:similar,
   matchesExpected:matchesExpected, hashPass:hashPass,
   checkAsk:checkAsk, checkChat:checkChat, checkTrap:checkTrap,
