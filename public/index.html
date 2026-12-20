@@ -333,7 +333,7 @@ body.tv #authScreen .bara-img{width:auto;height:min(46vh,420px)}
   <div class="status" id="stageStatus"></div>
   <div class="live" id="stageLive"></div>
   <button class="micbtn" id="micBtn" type="button" aria-label="Falar">🎤</button>
-  <p class="note center hidden" id="noMicNote">📺 Neste aparelho não há microfone — responda digitando abaixo. A Bara continua falando as perguntas em voz alta.</p>
+  <p class="note center hidden" id="noMicNote">🎤 Microfone não disponível neste navegador — responda digitando abaixo, ou abra este site no Chrome e permita o microfone. A Bara continua falando em voz alta.</p>
   <div class="ansrow" id="ansRow">
     <input type="text" id="ansInput" placeholder="Ou digite sua resposta aqui..." autocomplete="off">
     <button class="btn small" id="ansSend" type="button">Enviar</button>
@@ -372,7 +372,7 @@ body.tv #authScreen .bara-img{width:auto;height:min(46vh,420px)}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">🎙️ Voz da Muse na Bara • conversa livre como pessoa • v2.1 build voz-muse-1</p>
+    <p class="note">🎙️ Voz da Muse na Bara • conversa livre como pessoa • v2.1 build voz-muse-2-mic-web-saudacao-estudo-voz</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -576,7 +576,7 @@ try{ if(window.AndroidDevice && AndroidDevice.isTV && AndroidDevice.isTV()){ IS_
 function speechAvailable(){
   try{ if(window.AndroidDevice && AndroidDevice.isSpeechAvailable) return AndroidDevice.isSpeechAvailable(); }catch(e){}
   try{ if(window.AndroidSpeech && AndroidSpeech.isAvailable) return AndroidSpeech.isAvailable(); }catch(e){}
-  return !!(window.SpeechRecognition || window.webkitSpeechRecognition);
+  return !!(window.SpeechRecognition || window.webkitSpeechRecognition || webRecordAvailable());
 }
 function applyNoMicUI(){
   /* Sem reconhecimento neste aparelho: o botão do microfone some, o
@@ -1217,7 +1217,92 @@ function stopMic(opts){
   if(!opts.keepVisual) $('micBtn').classList.remove('listening');
   try{ if(window.AndroidSpeech) AndroidSpeech.stopListening(); }catch(e){}
   try{ if(S.webRec) S.webRec.stop(); }catch(e){}
+  pararGravacaoWeb();
 }
+
+/* ---------- microfone WEB por gravação (correção 2026-12-19) ----------
+   No site aberto no celular — principalmente dentro do navegador de
+   outro app — o SpeechRecognition pode não existir ou voltar
+   "not-allowed" sem nunca ouvir. Rota que funciona no navegador:
+   getUserMedia (pede a permissão na tela) + MediaRecorder grava a
+   fala, para sozinho no silêncio e o servidor transcreve (/api/ouvir). */
+function webRecordAvailable(){
+  try{ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }catch(e){ return false; }
+}
+function pararGravacaoWeb(){
+  try{ if(S.webRecStream){ S.webRecStream.getTracks().forEach(function(tr){ tr.stop(); }); S.webRecStream=null; } }catch(e){}
+  try{ if(S.webRecorder && S.webRecorder.state!=='inactive') S.webRecorder.stop(); }catch(e){}
+  S.webRecorder=null;
+  if(S.webRecTimer){ clearInterval(S.webRecTimer); S.webRecTimer=null; }
+}
+function ouvirGravandoWeb(t){
+  if(!webRecordAvailable()){ handleSpeechError('unavailable'); return; }
+  $('stageStatus').textContent='🎤 Liberando o microfone... toque em Permitir se o celular perguntar';
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    if(S.turn!==t || t.delivered){ stream.getTracks().forEach(function(tr){tr.stop();}); return; }
+    S.webRecStream=stream;
+    var mime='';
+    try{ ['audio/webm;codecs=opus','audio/webm','audio/mp4','audio/ogg'].forEach(function(m){ if(!mime && MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) mime=m; }); }catch(e){}
+    var rec; try{ rec=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream); }catch(e){ rec=new MediaRecorder(stream); }
+    S.webRecorder=rec;
+    var chunks=[]; rec.ondataavailable=function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    var ctx=null, analyser=null, dataArr=null;
+    try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); var src=ctx.createMediaStreamSource(stream); analyser=ctx.createAnalyser(); analyser.fftSize=512; src.connect(analyser); dataArr=new Uint8Array(analyser.frequencyBinCount); }catch(e){}
+    var startedAt=Date.now(), spokeAt=0, lastLoud=Date.now();
+    $('stageStatus').textContent='🎤 Sua vez — estou te ouvindo. Pode falar!';
+    $('stageLive').textContent='';
+    diagLog('microfone web gravando (transcrição no servidor)');
+    S.webRecTimer=setInterval(function(){
+      if(S.turn!==t || t.delivered){ pararGravacaoWeb(); return; }
+      var level=0;
+      if(analyser){ analyser.getByteTimeDomainData(dataArr); var sum=0; for(var i=0;i<dataArr.length;i++){ var v=(dataArr[i]-128)/128; sum+=v*v; } level=Math.sqrt(sum/dataArr.length); }
+      var now=Date.now();
+      if(level>0.035){ if(!spokeAt) spokeAt=now; lastLoud=now; t.spoke=true; $('stageLive').textContent='🗣️ Ouvindo você...'; }
+      var silenceMs = spokeAt ? (now-lastLoud) : 0;
+      if((spokeAt && silenceMs>1600 && now-startedAt>1200) || now-startedAt>20000 || (!spokeAt && now-startedAt>15000)){
+        clearInterval(S.webRecTimer); S.webRecTimer=null;
+        try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
+      }
+    },120);
+    rec.onstop=function(){
+      var wasSpoke=!!spokeAt;
+      try{ stream.getTracks().forEach(function(tr){tr.stop();}); }catch(e){}
+      if(S.webRecStream===stream) S.webRecStream=null;
+      if(ctx) try{ctx.close();}catch(e){}
+      if(S.turn!==t || t.delivered || S.micStoppedByUser) return;
+      if(!wasSpoke || !chunks.length){ handleSpeechError('nomatch'); return; }
+      $('stageStatus').textContent='👂 Entendi o som — só um instante...';
+      var blob=new Blob(chunks,{type:(rec.mimeType||mime||'audio/webm')});
+      var reader=new FileReader();
+      reader.onload=function(){
+        var b64=String(reader.result||'').split(',')[1]||'';
+        var base=(typeof BARA_API!=='undefined' && BARA_API)?BARA_API:'https://bara-server-production-29e04c98.up.railway.app';
+        fetch(base+'/api/ouvir',{method:'POST',headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({audio:b64,mime:blob.type,lang:S.listenLang||'pt-BR'})})
+        .then(function(r){ return r.json().then(function(j){ if(!r.ok) throw new Error(j.error||('ouvir '+r.status)); return j; }); })
+        .then(function(j){
+          if(S.turn!==t || t.delivered) return;
+          var txt=String(j.text||'').trim();
+          if(txt) handleHeard(txt); else handleSpeechError('nomatch');
+        })
+        .catch(function(e){
+          if(S.turn!==t || t.delivered) return;
+          diagLog('transcrição web falhou: '+(e&&e.message));
+          showBigErr('Ouvi o som, mas a transcrição falhou agora. Toca no microfone e fala de novo — ou digita abaixo.');
+          $('stageStatus').textContent='Toca no 🎤 e fala de novo';
+          stopMic();
+        });
+      };
+      reader.readAsDataURL(blob);
+    };
+    rec.start(250);
+  }).catch(function(err){
+    if(S.turn!==t || t.delivered) return;
+    diagLog('getUserMedia negado: '+(err&&err.name));
+    handleSpeechError('permission');
+  });
+}
+
 function openMic(){
   if(!S.waiting || !S.mode) return;
   /* Aula de matemática é só a Bara ensinando: microfone NUNCA abre nela
@@ -1284,6 +1369,7 @@ function openMic(){
     diagLog('reconhecimento nativo indisponível — tentando web');
   }catch(e){ diagLog('erro ao abrir o nativo: '+e.message); }
   var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if(!SR && webRecordAvailable()){ ouvirGravandoWeb(t); return; }
   if(SR){
     try{
       var rec=new SR(); S.webRec=rec;
@@ -1295,8 +1381,8 @@ function openMic(){
         if(ev.results[ev.results.length-1].isFinal){ S.webRec=null; handleHeard(txt); }
         else { handlePartial(t, txt); }
       };
-      rec.onerror=function(ev){ S.webRec=null; if(S.turn===t) handleSpeechError(ev.error==='no-speech'?'nomatch':(ev.error||'error')); };
-      rec.onend=function(){ if(S.webRec){ S.webRec=null; } if(S.turn===t && !t.delivered){ handleSpeechError('nomatch'); } };
+      rec.onerror=function(ev){ S.webRec=null; if(S.turn!==t) return; var er=ev.error||'error'; diagLog('erro reconhecimento web: '+er); if((er==='not-allowed'||er==='service-not-allowed'||er==='audio-capture') && webRecordAvailable()){ ouvirGravandoWeb(t); return; } handleSpeechError(er==='no-speech'?'nomatch':(er==='not-allowed'||er==='service-not-allowed'?'permission':er)); };
+      rec.onend=function(){ var eraAtual=(S.webRec===rec); if(eraAtual) S.webRec=null; if(eraAtual && S.turn===t && !t.delivered && !t.lastPartial){ handleSpeechError('nomatch'); } };
       rec.start();
     }catch(e){ if(S.turn===t) handleSpeechError('error'); }
   } else {
@@ -1547,7 +1633,7 @@ function handleSpeechError(reason){
     stopMic();
     $('stageStatus').textContent='Microfone sem permissão — digite sua resposta abaixo.';
     diagSet('state', 'sem permissão');
-    showBigErr('O microfone está sem permissão. Libere em Ajustes do telefone > Apps > Bara > Permissões > Microfone — ou digite sua resposta abaixo.');
+    showBigErr(window.AndroidSpeech ? 'O microfone está sem permissão. Libere em Ajustes do telefone > Apps > Bara > Permissões > Microfone — ou digite sua resposta abaixo.' : 'O microfone está bloqueado neste navegador. Toque no cadeado 🔒 ao lado do endereço > Permissões > Microfone > Permitir, depois toca no 🎤 de novo. Se abriu dentro de outro aplicativo, abra este site no Chrome. Ou digite sua resposta abaixo.');
     return;
   }
   if(reason==='unavailable'){
@@ -2202,12 +2288,56 @@ function freeGuidedReply(text){
 /* O usuário falou qualquer coisa: conta XP, pergunta à IA (ou ao modo
    guiado), fala a resposta em voz alta e por escrito e reabre o
    microfone para a conversa continuar. Nunca fica muda. */
+
+/* Pedido de estudo por voz na conversa: "monta um estudo de inglês",
+   "quero estudar matemática", "me ensina inglês" — a Bara confirma
+   falando e já inicia o estudo, sem a pessoa tocar em nada. */
+function detectStudyIntent(text){
+  var t=' '+norm(text||'')+' ';
+  if(/\b(nao quero|nao vou|agora nao)\b/.test(t)) return null;
+  var wants=/\b(monta|montar|cria|criar|prepara|preparar|quero|queria|vamos|bora|comeca|comecar|inicia|iniciar|abre|abrir|estudar|estudo|estudos|aula|treinar|treino|aprender|ensina|ensinar|study|learn|practice|lesson|quiero|estudiar|aprender|je veux|voglio|studiare)\b/.test(t);
+  if(!wants) return null;
+  if(/\b(matematica|math|matematicas|tabuada)\b/.test(t)) return {kind:'math', lesson:/\baula\b/.test(t), solve:/\b(resolver|problema)\b/.test(t)};
+  if(/\b(ingles|english)\b/.test(t)) return {kind:'lang', lang:'en'};
+  if(/\b(espanhol|spanish|espanol)\b/.test(t)) return {kind:'lang', lang:'es'};
+  if(/\b(frances|french|francais)\b/.test(t)) return {kind:'lang', lang:'fr'};
+  if(/\b(italiano|italian)\b/.test(t)) return {kind:'lang', lang:'it'};
+  return null;
+}
+function startStudyFromVoice(intent, heard){
+  var name=(S.user&&S.user.name||'').split(' ')[0];
+  S.freeSeq=(S.freeSeq||0)+1; /* cancela resposta de IA pendente */
+  if(intent.kind==='math'){
+    var msg='Pronto'+(name?', '+name:'')+'! Montei seu estudo de matemática. Vamos começar!';
+    bubble('🔢 <b>'+esc(msg)+'</b>', 'Você pediu: "'+esc(heard)+'"');
+    $('stageStatus').textContent='🔢 Começando matemática...';
+    speakParts([[msg,'pt-BR']]).then(function(){
+      if(intent.solve){ mathStartSolve(); return; }
+      if(intent.lesson){ mathStartLesson('contas'); return; }
+      var m=(typeof getMath==='function')?getMath():null;
+      var lvl=(m&&m.level)||'kid';
+      var topics=(MATH_LEVELS[lvl]&&MATH_LEVELS[lvl].topics)||['contas'];
+      mathStartTrain(topics[0]);
+    });
+    return;
+  }
+  S.lang=intent.lang;
+  try{ document.querySelectorAll('#langRow .lang').forEach(function(x){ x.classList.toggle('on', x.getAttribute('data-lang')===S.lang); }); }catch(e){}
+  var L=LANGS[S.lang];
+  var msg2='Pronto'+(name?', '+name:'')+'! Montei seu estudo de '+L.name+'. Vamos começar — responde falando!';
+  bubble('🗣️ <b>'+esc(msg2)+'</b>', 'Você pediu: "'+esc(heard)+'"');
+  $('stageStatus').textContent='🗣️ Começando '+L.name+'...';
+  speakParts([[msg2,'pt-BR']]).then(function(){ startMode('ask'); });
+}
+
 function freeHeard(text, spoken){
   var heard=(text||'').trim();
   if(!heard || !S.waiting || S.mode!=='free') return;
   clearBigErr(); /* v1.8: erro da IA da troca anterior não fica na tela */
   /* v1.9 — detecta o idioma falado (português ou o da lição): vai no
      pedido à IA para ela responder no idioma certo. */
+  var studyIntent=detectStudyIntent(heard);
+  if(studyIntent){ S.ok++; S.xpRound+=5; addXp(5); updateScore(); $('stageLive').textContent='🗣️ "'+heard+'"'; startStudyFromVoice(studyIntent, heard); return; }
   var spokenLang = detectSpokenLang(heard);
   S.lastSpokenLang = spokenLang;
   diagLog('idioma falado: '+(spokenLang==='pt' ? 'português' : LANGS[S.lang].name));
@@ -2261,7 +2391,7 @@ function freeListen(){
      vazia), para a própria voz dela não ser confundida com resposta. */
   S.lastBaraSpeech=S.lastFreeReply||'';
   S.lastBaraSpeechNorm=norm(S.lastFreeReply||'');
-  $('stageHint').textContent='Fale qualquer coisa em '+L.name+' ou em português. Cada troca vale +5 XP.';
+  $('stageHint').textContent='Fale qualquer coisa — ou peça: "monta um estudo de inglês" / "quero estudar matemática". Cada troca vale +5 XP.';
 }
 /* v2.1 corrigida — aquece o servidor enquanto a saudação é falada:
    o primeiro /api/chat depois de um tempo parado pagava a partida a
@@ -2278,7 +2408,7 @@ function freeGreet(){
   var name=(S.user&&S.user.name||'').split(' ')[0];
   var hora=new Date().getHours();
   var saud=hora<12?'Bom dia':(hora<18?'Boa tarde':'Boa noite');
-  var greet=saud+(name?', '+name:'')+'! Que bom te ver! A gente pode conversar de qualquer assunto, como gente mesmo — me conta como foi seu dia. E se falar alguma coisinha errada em '+L.name+', eu corrijo com carinho. O estudo de inglês e matemática continua completinho nos outros modos!';
+  var greet='Oi'+(name?', '+name:'')+'! Tudo bom? Como estão os estudos hoje? Me conta — estou te ouvindo.';
   bubble('🗣️ '+esc(greet), 'Fale no microfone ou digite abaixo. Cada troca vale +5 XP.');
   $('stageStatus').textContent='Ouvindo...';
   speakParts([[greet,'pt-BR']]).then(function(){ freeListen(); });
@@ -3169,7 +3299,7 @@ function showMathHome(){
 $('stageExit').onclick=function(){ if(S.mode==='math'){ stopMic(); stopBaraSpeech(); showMathHome(); return; } S.waiting=false; S.mode=null; stopMic(); stopBaraSpeech(); /* para a voz E fecha a boca na hora */ refreshHome(); show('homeScreen'); };
 $('skipBtn').onclick=function(){ if(!S.mode) return; stopMic(); if(S.mode==='free'){ freeStarter(); return; } if(S.mode==='math'){ if(S.mathSub==='train'){ if(S.idx>=S.items.length){ mathStartTrain(S.mathTopic); return; } S.idx++; mathTrainTurn(); return; } if(S.mathSub==='lesson'){ mathStartTrain(S.mathTopic); return; } if(S.mathSub==='solve'){ mathListenAgain(); return; } return; } S.idx++; nextTurn(); };
 $('replayBtn').onclick=function(){ if(!S.mode) return; stopMic(); if(S.mode==='free'){ if(S.lastFreeReply){ var r=S.lastFreeReply; speakParts([[r, LANGS[S.lang].tts]]).then(function(){ freeListen(); }); } else { freeListen(); } return; } if(S.mode==='math'){ if(S.mathSub==='train' && S.items[S.idx]){ var q=S.items[S.idx]; speakThenListen([[q.q,'pt-BR']], ['pt-BR'], [mathAnswerText(q), mathAnswerSpeech(q)], function(heard){ mathCheckTrain(heard, q); }); return; } if(S.mathSub==='lesson' && S.mathTopic){ stopBaraSpeech(); mathSpeakLesson(S.mathTopic); return; } if(S.mathSub==='solve' && S.mathLastResult){ speakParts([[S.mathLastResult.resultSpeech||S.mathLastResult.result,'pt-BR']]).then(function(){ mathListenAgain(); }); return; } return; } var i=S.idx; if(i<S.items.length){ S.idx=i; var it=S.items[i]; if(it.kind==='ask') askTurn(it.v); else if(it.kind==='chat') chatTurn(it.c); else trapTurn(it.t); } };
-$('micBtn').onclick=function(){ if(!S.mode) return; if(S.mode==='math' && S.mathSub==='lesson') return; if(S.micTest) return; /* teste de microfone em andamento */ if(S.listenActive){ S.micStoppedByUser=true; stopMic({user:true}); } else if(S.waiting){ S.micStoppedByUser=false; S.listenRestarts=0; openMic(); } };
+$('micBtn').onclick=function(){ if(!S.mode) return; if(S.mode==='math' && S.mathSub==='lesson') return; if(S.micTest) return; /* teste de microfone em andamento */ if(S.webRecorder && S.webRecorder.state==='recording'){ try{S.webRecorder.stop();}catch(e){} } else if(S.listenActive){ S.micStoppedByUser=true; stopMic({user:true}); } else if(S.waiting){ S.micStoppedByUser=false; S.listenRestarts=0; openMic(); } };
 $('ansSend').onclick=function(){
   var t=$('ansInput').value.trim(); if(!t || !S.mode || !S.waiting) return;
   stopMic(); answerHeard(t, false);
@@ -3224,9 +3354,12 @@ $('authGo').onclick=function(){
 };
 $('logoutBtn').onclick=function(){ S.user=null; S.mode=null; S.waiting=false; stopMic(); setPwShown(false); $('authPass').value=''; show('authScreen'); $('authMsg').textContent=''; };
 function enterApp(greet){
-  refreshHome(); show('homeScreen');
-  $('homeBubble').innerHTML=greet+'<small>Escolhe um idioma e um modo abaixo.</small>';
-  speakParts([[greet,'pt-BR']]);
+  /* Ao abrir/entrar, a Bara já cumprimenta falando e abre o
+     microfone ouvindo a resposta (pedido do Alex). Sair volta
+     para o início com os modos de estudo. */
+  refreshHome();
+  $('homeBubble').innerHTML='Oi! Tudo bom? Como estão os estudos hoje?<small>Escolhe um idioma e um modo abaixo.</small>';
+  startMode('free');
 }
 
 /* ---------- início ---------- */
@@ -3282,7 +3415,7 @@ document.querySelectorAll('[data-gender-set]').forEach(function(b){
   refreshOfflineDiag(); /* v1.3: mostra no diagnóstico que o reconhecimento prefere offline */
   var last=null;
   try{ last=localStorage.getItem('bara_last'); }catch(e){}
-  if(last && ACCOUNTS[last]){ S.user=ACCOUNTS[last]; refreshHome(); show('homeScreen'); }
+  if(last && ACCOUNTS[last]){ S.user=ACCOUNTS[last]; refreshHome(); show('homeScreen'); $('homeBubble').innerHTML='Oi! Tudo bom? Como estão os estudos hoje?<small>Toca no botão para eu falar com você e te ouvir.</small><br><button class="btn" id="greetBtn" type="button" style="margin-top:10px">👋 Falar com a Bara</button>'; var gb=$('greetBtn'); if(gb) gb.onclick=function(){ startMode('free'); }; }
 })();
 window.addEventListener('beforeunload', function(){ if(S.user){ try{ localStorage.setItem('bara_last', S.user.email); }catch(e){} } });
 
