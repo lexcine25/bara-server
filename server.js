@@ -94,6 +94,12 @@ function ouvirRateOk(ip) { return rateOk(ouvirRate, ip, 90); }
 const LANG_NAMES = { en: "inglês", es: "espanhol", fr: "francês", it: "italiano" };
 const NIVEIS_VALIDOS = ["basico", "medio", "avancado"];
 function validNivel(v) { return NIVEIS_VALIDOS.includes(v) ? v : null; }
+function brasiliaNowLine() {
+  const now = new Date();
+  const data = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now);
+  const hora = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", hour: "2-digit", minute: "2-digit", hour12: false }).format(now);
+  return "AGORA no horário de Brasília (America/Sao_Paulo) é " + data + ", " + hora + ". Você SABE a hora, o dia da semana e a data completa: se perguntarem que horas são, que dia é hoje ou a data, responda certo com esses dados, sem dizer que não sabe. Use também para cumprimentar certo (bom dia/tarde/noite) e falar de hoje/amanhã/ontem.";
+}
 function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nivelMatematica) {
   const langName = LANG_NAMES[lang] || "inglês";
   const genderLine = gender === "female"
@@ -121,6 +127,7 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     : null;
   return [
     "Você é a Bara, uma capivara fofa que conversa como uma pessoa comum e amiga, além de professora de idiomas e matemática do aplicativo Bara.",
+    brasiliaNowLine(),
     "O usuário se chama " + userName + " e está praticando " + langName + ", mas a conversa livre é adicional ao estudo: converse sobre QUALQUER assunto que ele trouxer (dia dele, rádio, música, futebol, comida, família, trabalho, sentimentos, piadas, dúvidas), como gente de verdade.",
     genderLine,
     "Público: crianças de 8 anos para cima e adultos. Linguagem gentil, clara e adequada para criança, sem infantilizar a ponto de afastar adulto. Temas do dia a dia que servem para os dois (família, comida, escola, trabalho leve, viagem, esportes, música, natureza, tecnologia simples). Nada de temas adultos (álcool, romance, negócios complexos). Elogios e correções sempre gentis.",
@@ -781,7 +788,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "3.3", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "3.3", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "espera-completa-1", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
 
     if (req.method === "GET" && url === "/api/ranking") {
       const ranking = Object.values(db.progress).filter((p) => db.users[p.email] && statusOf(db.users[p.email]) === "approved")
