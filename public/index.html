@@ -425,7 +425,7 @@ body.tv .nivel-btn{font-size:19px;padding:16px 6px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.2 build equipe-1</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v3.3 build hora-certa-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -2303,6 +2303,11 @@ function answerHeard(text, spoken){
     if(nivelCmd){ stopMic(); S.onHeard=null; handleNivelCommand(nivelCmd, text); return; }
     var estudoCmd = detectStudyIntent(text);
     if(estudoCmd && estudoCmd.nivel){ stopMic(); S.onHeard=null; startStudyFromVoice(estudoCmd, text); return; }
+    if(isHoraPergunta(norm(text))){
+      stopMic();
+      sayAndWait([[horaCertaTexto()+' Vamos continuar — responde a pergunta, tá?','pt-BR']], true);
+      return;
+    }
   }
   /* v1.2: registra no diagnóstico o que foi conferido (vale também para
      a resposta digitada, que chega aqui sem passar pelo reconhecimento). */
@@ -2789,6 +2794,14 @@ function freeHeard(text, spoken){
      pedido à IA para ela responder no idioma certo. */
   var nivelCmd=detectNivelCommand(heard);
   if(nivelCmd){ $('stageLive').textContent='🗣️ "'+heard+'"'; handleNivelCommand(nivelCmd, heard); return; }
+  if(isHoraPergunta(norm(heard))){
+    $('stageLive').textContent='🗣️ "'+heard+'"';
+    var horaMsg=horaCertaTexto()+' E aí, como está seu dia?';
+    bubble('🕐 <b>'+esc(horaMsg)+'</b>', 'Pode continuar conversando comigo.');
+    S.ok++; S.xpRound+=5; addXp(5); updateScore();
+    speakParts([[horaMsg,'pt-BR']]).then(function(){ if(S.waiting && S.mode==='free') freeListen(); });
+    return;
+  }
   var studyIntent=detectStudyIntent(heard);
   if(studyIntent){ S.ok++; S.xpRound+=5; addXp(5); updateScore(); $('stageLive').textContent='🗣️ "'+heard+'"'; startStudyFromVoice(studyIntent, heard); return; }
   var spokenLang = detectSpokenLang(heard);
@@ -4449,6 +4462,30 @@ function ambientRequireLogin(){
   show('authScreen');
   return ambientSayPt('Entra na sua conta primeiro, tá? Digita seu e-mail e sua senha aqui — nunca fala sua senha em voz alta. Depois eu monto seu estudo na hora.').then(function(){ return true; });
 }
+
+/* Hora certa falada: responde a hora de verdade do aparelho, em
+   qualquer tela/conversa, sem depender da IA (que nao sabe a hora). */
+function isHoraPergunta(t){
+  return /\b(que horas sao|que hora e|que horas e|quantas horas sao|sao que horas|qual e a hora|qual a hora|me fala a hora|me diz a hora|me conta a hora|fala a hora|diz a hora|hora certa|que horario e|qual o horario|horas agora|what time is it|tell me the time|current time|que hora es|quelle heure|che ora|che ore sono)\b/.test(t||'');
+}
+function horaCertaTexto(){
+  var n=new Date(), h=n.getHours(), m=n.getMinutes();
+  try{
+    var partes=new Intl.DateTimeFormat('pt-BR',{timeZone:'America/Sao_Paulo',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(n);
+    for(var i=0;i<partes.length;i++){
+      if(partes[i].type==='hour') h=parseInt(partes[i].value,10)%24;
+      if(partes[i].type==='minute') m=parseInt(partes[i].value,10);
+    }
+  }catch(e){}
+  if(m===0 && h===0) return 'Agora é meia-noite em ponto.';
+  if(m===0 && h===12) return 'Agora é meio-dia em ponto.';
+  var periodo = h<6 ? 'da madrugada' : h<12 ? 'da manhã' : h<18 ? 'da tarde' : 'da noite';
+  var h12=h%12; if(h12===0) h12=12;
+  var horaTxt=h12+(h12===1?' hora':' horas');
+  var minTxt = m===0 ? ' em ponto' : (m===1 ? ' e um minuto' : ' e '+m+' minutos');
+  return (h12===1?'Agora é ':'Agora são ')+horaTxt+minTxt+' '+periodo+'.';
+}
+
 function ambientHandle(text){
   var t=norm(text), screen=ambientCurrentScreen();
   /* Pausar a escuta por voz. */
@@ -4543,9 +4580,8 @@ function ambientHandle(text){
   if(/^(repete|repita|fala de novo|diz de novo)\b/.test(t) && Ambient.lastReply){
     return ambientSayPt(Ambient.lastReply);
   }
-  if(/\b(que horas sao|que hora e|qual e a hora)\b/.test(t)){
-    var now=new Date();
-    return ambientSayPt('Agora são '+now.getHours()+' horas e '+now.getMinutes()+' minutos. E aí, como está seu dia?');
+  if(isHoraPergunta(t)){
+    return ambientSayPt(horaCertaTexto()+' E aí, como está seu dia?');
   }
   if(/\b(o que voce faz|como voce funciona|me ajuda|ajuda)\b/.test(t)){
     return ambientSayPt('Eu converso com você em qualquer tela, corrijo quando precisa e monto seu estudo no seu nível. Fala por exemplo: “monta um estudo de inglês básico”, “quero estudar matemática no nível médio”, “muda para o nível médio” ou só conversa comigo.');
