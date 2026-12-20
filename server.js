@@ -68,14 +68,14 @@ function geminiUrl(model) {
 // resposta chegar antes do limite do app. Um 404 do Google volta rápido
 // (menos de 1s), então a cadeia inteira costuma caber; só quando o Google
 // trava é que o orçamento corta as tentativas restantes (cabem 2).
-const GEMINI_ATTEMPT_TIMEOUT_MS = 5000;
-const GEMINI_TOTAL_BUDGET_MS = 10000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 4000; /* v2.5 velocidade */
+const GEMINI_TOTAL_BUDGET_MS = 8000;
 // Apaga qualquer coisa parecida com chave de API antes de registrar em log.
 function redactKey(text) {
   return String(text || "").replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave oculta]");
 }
 const CHAT_MAX_MSG = 500;
-const CHAT_MAX_HISTORY = 8;
+const CHAT_MAX_HISTORY = 4; /* v2.5: menos histórico = resposta mais rápida */
 // Anti-abuso simples por IP. Chat e transcrição têm limites separados:
 // a escuta em todas as páginas transcreve cada fala e depois conversa,
 // então um limite compartilhado bloquearia a Bara no meio do papo.
@@ -109,7 +109,7 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang) {
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
       : "Ele falou em " + langName + ": responda principalmente em " + langName + ", simples e natural, e explique em português de forma curta.",
     "Se ele falar alguma coisa errada (pronúncia, gramática ou palavra trocada), corrija com gentileza e carinho, sem interromper o assunto: mostre o jeito certo rapidinho e continue a conversa. Se não errou, correction é null — não invente correção.",
-    "Elogie de verdade quando ele acertar ou contar algo legal. Seja curta e leve: 1 a 3 frases no total, como uma pessoa conversando, sem texto de robô.",
+    "Elogie de verdade quando ele acertar ou contar algo legal. Seja bem curta e leve: 1 a 2 frases curtas, no máximo 35 palavras no total, como uma pessoa conversando, sem texto de robô.",
     heavy
       ? "O usuário ligou o modo pesado ('Bara sem filtro'): pode xingar de brincadeira, em português, como uma amiga brava e engraçada — sem ofensa real, sem humilhação, sempre com carinho no fim."
       : "Não use palavrão nenhum.",
@@ -156,7 +156,7 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender,
       body: JSON.stringify({
         system_instruction: { parts: [{ text: baraSystemPrompt(lang, userName, heavy, gender, spokenLang) }] },
         contents,
-        generationConfig: { temperature: 0.7, maxOutputTokens: 300, responseMimeType: "application/json" },
+        generationConfig: { temperature: 0.7, maxOutputTokens: 180, responseMimeType: "application/json" },
       }),
       signal: ctrl.signal,
     });
@@ -613,7 +613,7 @@ async function audioVozMuse(texto, lang, rate) {
         return audio;
       } catch (e) {
         ultimoErro = e;
-        if (tentativa < 3) await new Promise(r => setTimeout(r, tentativa * 400));
+        if (tentativa < 3) await new Promise(r => setTimeout(r, tentativa * 200));
       }
     }
     throw ultimoErro;
@@ -674,7 +674,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "oi-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "2.4", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "oi-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "2.5", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
 
     if (req.method === "GET" && url === "/api/ranking") {
       const ranking = Object.values(db.progress)
@@ -753,7 +753,7 @@ async function handleApi(req, res) {
       for (const model of GEMINI_MODELS) {
         try {
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 20000);
+          const timer = setTimeout(() => ctrl.abort(), 8000); /* v2.5: transcrição não pode travar 20s */
           const r = await fetch(geminiUrl(model), {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
@@ -762,7 +762,7 @@ async function handleApi(req, res) {
                 { text: "Transcreva exatamente o que a pessoa falou neste áudio, no idioma original (provavelmente " + lang + ", podendo misturar português e outro idioma). Responda SOMENTE com a transcrição, sem aspas e sem comentários. Se não houver fala, responda vazio." },
                 { inlineData: { mimeType: mime, data: audio } },
               ]}],
-              generationConfig: { temperature: 0, maxOutputTokens: 300 },
+              generationConfig: { temperature: 0, maxOutputTokens: 160 },
             }),
             signal: ctrl.signal,
           });
@@ -806,6 +806,14 @@ async function handleApi(req, res) {
       if (result.error === "notfound") return send(res, 502, { error: "Os modelos de IA tentados não foram encontrados pelo Google. Tenta de novo, e se continuar, avisa para conferir os modelos no servidor." });
       if (result.error === "busy") return send(res, 502, { error: "A IA da Bara atingiu o limite de uso gratuito agora — espera um pouquinho e tenta de novo." });
       if (result.error) return send(res, 502, { error: "O Google devolveu um erro agora — tenta de novo daqui a pouco. Se continuar, confere o log do servidor no Railway (Deployments > Logs)." });
+      /* v2.5 velocidade: já começa a gerar a voz fixa da resposta enquanto
+         ela viaja para o celular; quando o app pedir /api/voz, entra na
+         mesma geração (deduplicada) ou pega do cache — sem trocar a voz. */
+      const langTts = { en: "en-US", es: "es-ES", fr: "fr-FR", it: "it-IT" }[lang] || "en-US";
+      const rateCliente = Number(body.rate) || undefined;
+      if (result.reply_pt) audioVozMuse(String(result.reply_pt).slice(0,600), "pt-BR", rateCliente).catch(() => {});
+      if (result.reply_lang && result.reply_lang !== result.reply_pt) audioVozMuse(String(result.reply_lang).slice(0,600), langTts, rateCliente).catch(() => {});
+      if (result.correction) audioVozMuse(String(result.correction).slice(0,600), langTts, rateCliente).catch(() => {});
       return send(res, 200, { aiConfigured: true, reply_pt: result.reply_pt, reply_lang: result.reply_lang, correction: result.correction });
     }
 
