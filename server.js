@@ -621,10 +621,10 @@ function send(res, status, obj) {
   });
   res.end(body);
 }
-function readBody(req) {
+function readBody(req, limit) {
   return new Promise((resolve, reject) => {
     let data = "";
-    req.on("data", (c) => { data += c; if (data.length > 1e6) req.destroy(); });
+    req.on("data", (c) => { data += c; if (data.length > (limit || 1e6)) req.destroy(); });
     req.on("end", () => {
       if (!data) return resolve({});
       try { resolve(JSON.parse(data)); } catch (e) { reject(new Error("JSON inválido")); }
@@ -650,7 +650,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", estudo: "ingles-matematica-completos" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "oi-tudo-bom-estudos", estudo: "ingles-matematica-completos" });
 
     if (req.method === "GET" && url === "/api/ranking") {
       const ranking = Object.values(db.progress)
@@ -708,6 +708,50 @@ async function handleApi(req, res) {
       } catch (e) {
         return send(res, 502, { error: "Voz indisponível agora." });
       }
+    }
+
+    // ---------- Microfone web: gravação + transcrição ----------
+    // No navegador do celular (principalmente dentro de outro app) o
+    // SpeechRecognition pode não existir ou ser bloqueado. A página
+    // grava com getUserMedia/MediaRecorder e manda o áudio aqui; o
+    // Gemini transcreve exatamente o que foi falado.
+    if (req.method === "POST" && url === "/api/ouvir") {
+      if (!GEMINI_API_KEY) return send(res, 503, { error: "Transcrição não configurada no servidor." });
+      const ip = (req.socket && req.socket.remoteAddress) || "unknown";
+      if (!chatRateOk(ip)) return send(res, 429, { error: "Muitas falas de uma vez — espera um pouquinho." });
+      const body = await readBody(req, 4e6);
+      const audio = String(body.audio || "");
+      const mime = String(body.mime || "audio/webm").split(";")[0];
+      if (!audio || audio.length > 3.5e6) return send(res, 400, { error: "Áudio vazio ou grande demais." });
+      if (!/^audio\/(webm|ogg|mp4|mpeg|wav|x-m4a|aac)$/.test(mime)) return send(res, 400, { error: "Formato de áudio não aceito." });
+      const lang = ["pt-BR","en-US","es-ES","fr-FR","it-IT"].includes(body.lang) ? body.lang : "pt-BR";
+      let lastErr = null;
+      for (const model of GEMINI_MODELS) {
+        try {
+          const ctrl = new AbortController();
+          const timer = setTimeout(() => ctrl.abort(), 20000);
+          const r = await fetch(geminiUrl(model), {
+            method: "POST",
+            headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [
+                { text: "Transcreva exatamente o que a pessoa falou neste áudio, no idioma original (provavelmente " + lang + ", podendo misturar português e outro idioma). Responda SOMENTE com a transcrição, sem aspas e sem comentários. Se não houver fala, responda vazio." },
+                { inlineData: { mimeType: mime, data: audio } },
+              ]}],
+              generationConfig: { temperature: 0, maxOutputTokens: 300 },
+            }),
+            signal: ctrl.signal,
+          });
+          clearTimeout(timer);
+          if (!r.ok) { lastErr = new Error("gemini " + r.status); continue; }
+          const data = await r.json();
+          const text = data && data.candidates && data.candidates[0] && data.candidates[0].content &&
+            data.candidates[0].content.parts && data.candidates[0].content.parts.map((p) => p.text || "").join("").trim();
+          return send(res, 200, { text: String(text || "").slice(0, 600) });
+        } catch (e) { lastErr = e; }
+      }
+      console.error("[ouvir] transcrição falhou: " + redactKey(lastErr && lastErr.message ? lastErr.message : String(lastErr)).slice(0, 200));
+      return send(res, 502, { error: "Não consegui transcrever agora — tenta de novo." });
     }
 
     // ---------- IA da Bara (não exige login; a conversa é do app) ----------
