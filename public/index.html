@@ -228,6 +228,10 @@ body.tv .ambient-bar{max-width:920px;bottom:24px;padding:14px 18px}
 body.tv .ambient-btn{width:76px;height:76px;min-width:76px;font-size:36px}
 body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
 .ambient-bar.keyboard{transform:translateY(calc(100% + 28px));opacity:0;pointer-events:none}
+/* Um microfone so por tela (Alex, foto 2026-12-19: dois microfones no estudo):
+   quando o microfone grande do estudo/conversa esta visivel, a barra de
+   escuta some da tela; a escuta continua e a barra volta nas outras telas. */
+.ambient-bar.single-mic-hidden{display:none!important}
 </style>
 </head>
 <body>
@@ -311,7 +315,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
     <span class="pill">⭐ <b id="mathXpPill">0</b> XP de matemática</span>
     <span class="pill">🏆 Nível <b id="mathLvlPill">1</b></span>
   </div>
-  <button class="btn" id="mathSolveBtn" type="button">🎤 Resolver um problema falando</button>
+  <button class="btn" id="mathSolveBtn" type="button">Resolver um problema falando</button>
   <h2 style="margin-top:18px">Sua idade</h2>
   <div class="langs" id="mathLevelRow">
     <button type="button" class="lang on" data-mlevel="kid">🧒 Criança<small> 6 a 9 anos</small></button>
@@ -345,7 +349,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
   <div class="status" id="stageStatus"></div>
   <div class="live" id="stageLive"></div>
   <button class="micbtn" id="micBtn" type="button" aria-label="Falar">🎤</button>
-  <p class="note center hidden" id="noMicNote">🎤 Microfone não disponível neste navegador — responda digitando abaixo, ou abra este site no Chrome e permita o microfone. A Bara continua falando em voz alta.</p>
+  <p class="note center hidden" id="noMicNote">Microfone não disponível neste navegador — responda digitando abaixo, ou abra este site no Chrome e permita o microfone. A Bara continua falando em voz alta.</p>
   <div class="ansrow" id="ansRow">
     <input type="text" id="ansInput" placeholder="Ou digite sua resposta aqui..." autocomplete="off">
     <button class="btn small" id="ansSend" type="button">Enviar</button>
@@ -384,7 +388,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">🎙️ Voz da Muse na Bara • conversa livre como pessoa • v2.2 build escuta-todas-paginas-2-boca-voz</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v2.3 build um-microfone-1</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -393,7 +397,7 @@ body.tv .ambient-title{font-size:22px} body.tv .ambient-sub{font-size:18px}
 <div class="ambient-bar" id="ambientBar" aria-live="polite">
   <button class="ambient-btn paused" id="ambientBtn" type="button" aria-label="Ativar ou pausar a escuta da Bara em todas as páginas">🎤</button>
   <div class="ambient-copy">
-    <div class="ambient-title" id="ambientTitle">🎤 Bara ouvindo em todas as páginas</div>
+    <div class="ambient-title" id="ambientTitle">Bara ouvindo em todas as páginas</div>
     <div class="ambient-sub" id="ambientSub">Toque no microfone uma vez e permita — depois é só falar comigo em qualquer tela.</div>
   </div>
 </div>
@@ -670,6 +674,7 @@ function applyNoMicUI(){
   if(t1) t1.style.display=ok?'':'none';
   if(t2) t2.style.display=ok?'':'none';
   if(!ok) diagLog('sem reconhecimento neste aparelho — modo digitação');
+  if(typeof ambientUpdateSingleMic==='function') ambientUpdateSingleMic();
 }
 /* A chamada fica no fim do script (depois do diagnóstico existir). */
 
@@ -858,7 +863,7 @@ function hashPass(p){ var h=5381; for(var i=0;i<p.length;i++){ h=((h<<5)+h+p.cha
 function levelOf(xp){ return Math.floor(xp/100)+1; }
 
 /* ---------- telas ---------- */
-function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); }); $(id).classList.add('on'); S.currentScreen=id; window.scrollTo(0,0); if(typeof ambientSyncSoon==='function') ambientSyncSoon(350);
+function show(id){ document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('on'); }); $(id).classList.add('on'); S.currentScreen=id; window.scrollTo(0,0); if(typeof ambientUpdateSingleMic==='function') ambientUpdateSingleMic(); if(typeof ambientSyncSoon==='function') ambientSyncSoon(350);
   /* v1.5 — TV/controle remoto: ao trocar de tela, o foco vai para o
      primeiro botão (ou para o campo de resposta no palco), para as
      setas do controle já funcionarem sem tocar na tela. No palco o
@@ -1272,7 +1277,7 @@ function handlePartial(t, txt){
     t.echoSeen=true;
     diagLog('parcial de eco descartada: "'+heard+'" — esperando a resposta dele');
     if(!t.lastPartial){
-      $('stageStatus').textContent='🎤 Sua vez — estou te ouvindo';
+      $('stageStatus').textContent='Sua vez — estou te ouvindo';
       $('stageLive').textContent='';
     }
     return;
@@ -1283,7 +1288,7 @@ function handlePartial(t, txt){
   diagSet('heard', heard);
   diagSet('partial', heard);
   $('stageLive').textContent='🗣️ '+heard;
-  $('stageStatus').textContent='🎤 Ouvindo...';
+  $('stageStatus').textContent='Ouvindo...';
   maybeFastConfirm(t, heard);
 }
 function endTurn(t){
@@ -1333,7 +1338,7 @@ function pararGravacaoWeb(){
 }
 function ouvirGravandoWeb(t){
   if(!webRecordAvailable()){ handleSpeechError('unavailable'); return; }
-  $('stageStatus').textContent='🎤 Liberando o microfone... toque em Permitir se o celular perguntar';
+  $('stageStatus').textContent='Liberando o microfone... toque em Permitir se o celular perguntar';
   navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
     if(S.turn!==t || t.delivered){ stream.getTracks().forEach(function(tr){tr.stop();}); return; }
     S.webRecStream=stream;
@@ -1345,7 +1350,7 @@ function ouvirGravandoWeb(t){
     var ctx=null, analyser=null, dataArr=null;
     try{ ctx=new (window.AudioContext||window.webkitAudioContext)(); var src=ctx.createMediaStreamSource(stream); analyser=ctx.createAnalyser(); analyser.fftSize=512; src.connect(analyser); dataArr=new Uint8Array(analyser.frequencyBinCount); }catch(e){}
     var startedAt=Date.now(), spokeAt=0, lastLoud=Date.now();
-    $('stageStatus').textContent='🎤 Sua vez — estou te ouvindo. Pode falar!';
+    $('stageStatus').textContent='Sua vez — estou te ouvindo. Pode falar!';
     $('stageLive').textContent='';
     diagLog('microfone web gravando (transcrição no servidor)');
     S.webRecTimer=setInterval(function(){
@@ -1385,7 +1390,7 @@ function ouvirGravandoWeb(t){
           if(S.turn!==t || t.delivered) return;
           diagLog('transcrição web falhou: '+(e&&e.message));
           showBigErr('Ouvi o som, mas a transcrição falhou agora. Toca no microfone e fala de novo — ou digita abaixo.');
-          $('stageStatus').textContent='Toca no 🎤 e fala de novo';
+          $('stageStatus').textContent='Toca no microfone e fala de novo';
           stopMic();
         });
       };
@@ -1427,7 +1432,7 @@ function openMic(){
      microfone durante o "Pensando..." ou durante a resposta dela). */
   if(S.mode==='free' && !S.onHeard) S.onHeard = freeHeard;
   $('micBtn').classList.add('listening');
-  $('stageStatus').textContent = '🎤 Sua vez — estou te ouvindo';
+  $('stageStatus').textContent = 'Sua vez — estou te ouvindo';
   $('stageLive').textContent = '';
   refreshOfflineDiag();
   diagSet('lang', recLangs.map(langLabel).join(' + '));
@@ -1442,7 +1447,7 @@ function openMic(){
      falar (falar geraria eco novo), sem marcar erro e sem desistir. */
   t.remind=setTimeout(function(){
     if(S.turn!==t || t.delivered || t.lastPartial) return;
-    $('stageStatus').textContent='🎤 Sua vez — estou te ouvindo. Pode falar!';
+    $('stageStatus').textContent='Sua vez — estou te ouvindo. Pode falar!';
   }, ECHO_REMIND_MS);
   try{
     if(window.AndroidSpeech && AndroidSpeech.isAvailable && AndroidSpeech.isAvailable()){
@@ -1532,7 +1537,7 @@ window.__onNativeSpeechEnd = function(){
        vier eco, o handleHeard descarta e reabre; se vier resposta de
        verdade, julga) e, se nada vier, reabre o microfone sozinho
        para continuar esperando ele — sem "Confirmando...", sem erro. */
-    $('stageStatus').textContent='🎤 Sua vez — estou te ouvindo';
+    $('stageStatus').textContent='Sua vez — estou te ouvindo';
     if(t.endRestart) clearTimeout(t.endRestart);
     t.endRestart=setTimeout(function(){
       if(S.turn!==t || t.delivered || t.lastPartial) return;
@@ -1575,7 +1580,7 @@ window.__onNativeSpeechState = function(st){
        nenhum som" neste turno (era o que acontecia nas capturas da v1.3,
        mesmo com nível alto e voz detectada). */
     var t=S.turn;
-    if(t && !t.delivered){ t.spoke=true; armWatchdog(t); $('stageStatus').textContent='🎤 Ouvindo...'; }
+    if(t && !t.delivered){ t.spoke=true; armWatchdog(t); $('stageStatus').textContent='Ouvindo...'; }
     diagSet('state', 'ouvindo sua voz'); diagLog('começou a ouvir sua voz');
   }
 };
@@ -1644,7 +1649,7 @@ function handleHeard(text, alts, source){
        erro, não corrige, não avança — reabre e continua esperando. */
     if(t) t.echoSeen=true;
     diagLog('eco descartado no resultado final: "'+heard+'" — esperando a resposta dele');
-    $('stageStatus').textContent='🎤 Sua vez — estou te ouvindo';
+    $('stageStatus').textContent='Sua vez — estou te ouvindo';
     $('stageLive').textContent='';
     S.nomatchCount=0;
     restartListen(600, {free:true});
@@ -1736,7 +1741,7 @@ function handleSpeechError(reason){
     stopMic();
     $('stageStatus').textContent='Microfone sem permissão — digite sua resposta abaixo.';
     diagSet('state', 'sem permissão');
-    showBigErr(window.AndroidSpeech ? 'O microfone está sem permissão. Libere em Ajustes do telefone > Apps > Bara > Permissões > Microfone — ou digite sua resposta abaixo.' : 'O microfone está bloqueado neste navegador. Toque no cadeado 🔒 ao lado do endereço > Permissões > Microfone > Permitir, depois toca no 🎤 de novo. Se abriu dentro de outro aplicativo, abra este site no Chrome. Ou digite sua resposta abaixo.');
+    showBigErr(window.AndroidSpeech ? 'O microfone está sem permissão. Libere em Ajustes do telefone > Apps > Bara > Permissões > Microfone — ou digite sua resposta abaixo.' : 'O microfone está bloqueado neste navegador. Toque no cadeado 🔒 ao lado do endereço > Permissões > Microfone > Permitir, depois toca no microfone de novo. Se abriu dentro de outro aplicativo, abra este site no Chrome. Ou digite sua resposta abaixo.');
     return;
   }
   if(reason==='unavailable'){
@@ -1861,7 +1866,7 @@ function startMicTest(){
   diagSet('heard', '—');
   diagSet('error', 'nenhum');
   diagLog('teste de microfone iniciado (pt-BR)');
-  micTestShow('🎤 Ouvindo... fale alguma coisa em português.');
+  micTestShow('Ouvindo... fale alguma coisa em português.');
   S.micTestTimer=setTimeout(function(){
     if(!S.micTest) return;
     S.micTest=false; micTestStop();
@@ -3152,6 +3157,7 @@ function setStageAnswerControls(on){
   var note=$('noMicNote'); if(note && !on) note.classList.add('hidden');
   var sk=$('skipBtn'); if(sk) sk.textContent=on?'⏭️ Pular':'▶️ Treinar';
   if(on) applyNoMicUI();
+  if(typeof ambientUpdateSingleMic==='function') ambientUpdateSingleMic();
 }
 /* O exemplo guardado já começa com "Exemplo: " — para mostrar grande
    na tela, tira o prefixo (o título do quadro já diz "Exemplo"), sem
@@ -3404,7 +3410,12 @@ function showMathHome(){
 $('stageExit').onclick=function(){ if(S.mode==='math'){ stopMic(); stopBaraSpeech(); showMathHome(); return; } S.waiting=false; S.mode=null; stopMic(); stopBaraSpeech(); /* para a voz E fecha a boca na hora */ refreshHome(); show('homeScreen'); };
 $('skipBtn').onclick=function(){ if(!S.mode) return; stopMic(); if(S.mode==='free'){ freeStarter(); return; } if(S.mode==='math'){ if(S.mathSub==='train'){ if(S.idx>=S.items.length){ mathStartTrain(S.mathTopic); return; } S.idx++; mathTrainTurn(); return; } if(S.mathSub==='lesson'){ mathStartTrain(S.mathTopic); return; } if(S.mathSub==='solve'){ mathListenAgain(); return; } return; } S.idx++; nextTurn(); };
 $('replayBtn').onclick=function(){ if(!S.mode) return; stopMic(); if(S.mode==='free'){ if(S.lastFreeReply){ var r=S.lastFreeReply; speakParts([[r, LANGS[S.lang].tts]]).then(function(){ freeListen(); }); } else { freeListen(); } return; } if(S.mode==='math'){ if(S.mathSub==='train' && S.items[S.idx]){ var q=S.items[S.idx]; speakThenListen([[q.q,'pt-BR']], ['pt-BR'], [mathAnswerText(q), mathAnswerSpeech(q)], function(heard){ mathCheckTrain(heard, q); }); return; } if(S.mathSub==='lesson' && S.mathTopic){ stopBaraSpeech(); mathSpeakLesson(S.mathTopic); return; } if(S.mathSub==='solve' && S.mathLastResult){ speakParts([[S.mathLastResult.resultSpeech||S.mathLastResult.result,'pt-BR']]).then(function(){ mathListenAgain(); }); return; } return; } var i=S.idx; if(i<S.items.length){ S.idx=i; var it=S.items[i]; if(it.kind==='ask') askTurn(it.v); else if(it.kind==='chat') chatTurn(it.c); else trapTurn(it.t); } };
-$('micBtn').onclick=function(){ if(!S.mode) return; if(S.mode==='math' && S.mathSub==='lesson') return; if(S.micTest) return; /* teste de microfone em andamento */ if(S.webRecorder && S.webRecorder.state==='recording'){ try{S.webRecorder.stop();}catch(e){} } else if(S.listenActive){ S.micStoppedByUser=true; stopMic({user:true}); } else if(S.waiting){ S.micStoppedByUser=false; S.listenRestarts=0; openMic(); } };
+$('micBtn').onclick=function(){
+  if(!S.waiting && typeof Ambient!=='undefined' && !(S.mode==='math' && S.mathSub==='lesson')){
+    if(!Ambient.enabled || Ambient.paused || Ambient.permissionDenied) ambientEnable(); else ambientPause();
+    return;
+  }
+  if(!S.mode) return; if(S.mode==='math' && S.mathSub==='lesson') return; if(S.micTest) return; /* teste de microfone em andamento */ if(S.webRecorder && S.webRecorder.state==='recording'){ try{S.webRecorder.stop();}catch(e){} } else if(S.listenActive){ S.micStoppedByUser=true; stopMic({user:true}); } else if(S.waiting){ S.micStoppedByUser=false; S.listenRestarts=0; openMic(); } };
 $('ansSend').onclick=function(){
   var t=$('ansInput').value.trim(); if(!t || !S.mode || !S.waiting) return;
   stopMic(); answerHeard(t, false);
@@ -3554,23 +3565,40 @@ function ambientCurrentScreen(){
 function ambientModeOwnsMic(){
   return ambientCurrentScreen()==='stageScreen' && !!S.mode && !!S.waiting;
 }
+function ambientStageMicVisible(){
+  var stage=$('stageScreen'), mb=$('micBtn');
+  return !!(stage && mb && stage.classList.contains('on') && mb.style.display!=='none');
+}
+function ambientUpdateSingleMic(){
+  var bar=$('ambientBar'); if(!bar) return false;
+  var hide=ambientStageMicVisible();
+  bar.classList.toggle('single-mic-hidden', hide);
+  return hide;
+}
 function ambientSetUI(state, sub){
   var btn=$('ambientBtn'), title=$('ambientTitle'), subEl=$('ambientSub');
   if(!btn || !title || !subEl) return;
   btn.className='ambient-btn' + ((state==='listening'||state==='hearing') ? ' listening' : (state==='off'||state==='paused'||state==='error' ? ' paused' : ''));
   var titles={
-    off:'🎤 Toque para a Bara ouvir em todas as páginas',
-    listening:'🎤 Bara ouvindo — pode falar comigo',
-    hearing:'🎤 Estou te ouvindo...',
+    off:'Toque para a Bara ouvir em todas as páginas',
+    listening:'Bara ouvindo — pode falar comigo',
+    hearing:'Estou te ouvindo...',
     thinking:'💭 Bara pensando...',
     speaking:'🔊 Bara falando...',
-    mode:'🎤 Bara ouvindo aqui no estudo/conversa',
+    mode:'Bara ouvindo aqui no estudo/conversa',
     paused:'⏸️ Escuta pausada — toque para voltar',
-    error:'🎤 Toque para tentar ouvir de novo'
+    error:'Toque para tentar ouvir de novo'
   };
   title.textContent=titles[state] || titles.listening;
   if(sub) subEl.textContent=sub;
   btn.setAttribute('aria-label', title.textContent + '. Toque para pausar ou retomar.');
+  /* Um microfone so: no estudo quem aparece e o grande; fora dele, a barra.
+     No fim da rodada (sem esperar resposta) o grande reflete a escuta global. */
+  ambientUpdateSingleMic();
+  var mb=$('micBtn');
+  if(mb && ambientStageMicVisible() && !S.waiting && !S.listenActive){
+    mb.classList.toggle('listening', state==='listening'||state==='hearing');
+  }
 }
 function ambientCanListen(){
   return Ambient.enabled && !Ambient.paused && !Ambient.busy && !document.hidden &&
