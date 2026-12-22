@@ -892,13 +892,17 @@ var S = {
   freeHistory:[], lastFreeReply:'', freeSeq:0 /* v1.7: conversa livre — histórico (últimas 8), última resposta da Bara, token anti-corrida */
 };
 function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim(); }
-/* v4.0: o reconhecedor troca o nome Bara por embora/vara/barra.
-   Corrige só em contexto de vocativo, sem apagar embora legítimo. */
+/* v4.0: o reconhecedor troca o nome Bara por embora/vara/barra/para/papara.
+   Corrige só em contexto de vocativo, sem apagar embora/para legítimos. */
 function fixBaraHeard(text){
   var t=String(text||'').trim();
-  t=t.replace(/\bbem\s+(?:embora|vara|barra)\b/gi,'bem, Bara');
-  t=t.replace(/\b(oi|olá|ola|ei|fala|escuta|ouve|vem cá|vem ca)\s+(?:embora|vara|barra)\b/gi,'$1 Bara');
-  t=t.replace(/\b(ouvindo|falando|conversando|comigo)\s+(?:embora|vara|barra)\s*([?.!]*)$/i,'$1, Bara$2');
+  t=t.replace(/\bpapara\b/gi,'Bara');
+  t=t.replace(/^(?:para[,\s]+){2,}/i,'Bara, Bara, ');
+  t=t.replace(/^para[,\s]+(?=(?:você|voce)\s+(?:tá|ta|está|esta)(?=\s|$)|(?:tá|ta|está|esta)\s+me\b|ouve\b|escuta\b)/i,'Bara, ');
+  t=t.replace(/\bbem\s+(?:embora|vara|barra|para)\b/gi,'bem, Bara');
+  t=t.replace(/\b(oi|olá|ola|ei|escuta|ouve|vem cá|vem ca)\s+(?:embora|vara|barra|para)\b/gi,'$1 Bara');
+  t=t.replace(/\bfala\s+(?:embora|vara|barra)\b/gi,'fala Bara');
+  t=t.replace(/\b(ouvindo|falando|conversando|comigo)\s+(?:embora|vara|barra|para)\s*([?.!]*)$/i,'$1, Bara$2');
   if(/^(?:vara|barra)\s*[?.!]*$/i.test(t)) t='Bara';
   t=t.replace(/\b(?:vara|barra)\s*([?.!]*)$/i,'Bara$1');
   return t;
