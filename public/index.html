@@ -286,8 +286,6 @@ body.tv .nivel-btn{font-size:19px;padding:16px 6px}
 #stageScreen .btn.small{min-height:44px;padding:10px 14px}
 #stageHint{order:13;margin-top:6px;font-size:12px;line-height:1.35;max-height:34px;overflow:hidden}
 body.tv #stageBubble{font-size:34px;height:150px;min-height:150px;max-height:150px}
-/* Toque na tela NUNCA para a Bara (Alex): so voz (barge-in) ou toque no microfone interrompe. Capivara/titulo/placar nem recebem toque. */
-#stageScreen .bara-wrap,#stageBara,#stageTitle,#stageScreen .score{pointer-events:none}
 </style>
 </head>
 <body class="auth-screen">
@@ -798,8 +796,7 @@ function diagLog(ev){
 /* ---------- erro em texto GRANDE, logo abaixo da pergunta (v1.3) ---------- */
 /* O motivo da falha aparece aqui em cima, em texto grande — não só no
    painel de diagnóstico, que fica lá embaixo fora da tela. */
-function heardTranscriptOnScreen(){ try{ var live=($('stageLive')&&$('stageLive').textContent||'').replace(/[🗣️"“”]/g,'').trim(); if(live && live.length>=2 && !/ouvindo voc/i.test(live)) return live; }catch(e){} var t=(typeof S!=='undefined'&&S.turn)?(S.turn.lastPartial||'').trim():''; return t.length>=2?t:''; }
-function showBigErr(text){ var st=$('stageStatus'); if(!st) return; if(heardTranscriptOnScreen()){ st.textContent='Ouvi você — só um instante...'; return; } st.textContent='Não consegui ouvir — digite abaixo.'; }
+function showBigErr(text){ var st=$('stageStatus'); if(st) st.textContent='Não consegui ouvir — digite abaixo.'; }
 function clearBigErr(){ var el=$('stageBigErr'); if(!el) return; el.textContent=''; el.classList.remove('on'); }
 /* Mensagem de falha de voz (v1.3): internet lenta + pacote offline ausente. */
 var OFFLINE_MSG = '📶 Sem internet para ouvir — a conexão está lenta e o pacote de voz offline pode não estar instalado. Baixe o pacote: Ajustes do telefone > Idioma > Reconhecimento de voz offline > Português (Brasil) e English (US). Enquanto isso, digite sua resposta abaixo.';
@@ -885,36 +882,13 @@ var S = {
   lastSpokenLang:null, /* v1.9: idioma detectado na última fala da conversa livre ('pt' ou o idioma da lição) */
   turn:null, turnSeq:0, listenRestarts:0, silentReopens:0, micStoppedByUser:false,
   recMode:'offline', onlineTried:false, /* v1.5: modo atual do reconhecimento + se já tentou online nesta pergunta */
-  expected:[], expectedLang:'pt-BR', lastBaraSpeech:'', lastBaraSpeechNorm:'', recentBaraSpeech:[], lastBaraSpeechAt:0, lastBaraSpeechEndedAt:0,
+  expected:[], expectedLang:'pt-BR', lastBaraSpeech:'', lastBaraSpeechNorm:'',
   nomatchCount:0, voiceRate:0.95, turnToken:0, webRec:null,
   micTest:false, micTestTimer:null, micTestWebRec:null,
   micTestHeardAny:false, micTestLast:'', /* v1.4: o teste ouviu alguma coisa? */
   freeHistory:[], lastFreeReply:'', freeSeq:0 /* v1.7: conversa livre — histórico (últimas 8), última resposta da Bara, token anti-corrida */
 };
 function norm(s){ return (s||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9' ]/g,' ').replace(/\s+/g,' ').trim(); }
-/* v4.0: o reconhecedor troca o nome Bara por embora/vara/barra/para/papara.
-   Corrige só em contexto de vocativo, sem apagar embora/para legítimos. */
-function fixBaraHeard(text){
-  var t=String(text||'').trim();
-  t=t.replace(/\bpapara\b/gi,'Bara');
-  t=t.replace(/^(?:para[,\s]+){2,}/i,'Bara, Bara, ');
-  t=t.replace(/^para[,\s]+(?=(?:você|voce)\s+(?:tá|ta|está|esta)(?=\s|$)|(?:tá|ta|está|esta)\s+me\b|ouve\b|escuta\b)/i,'Bara, ');
-  t=t.replace(/\bbem\s+(?:embora|vara|barra|para)\b/gi,'bem, Bara');
-  t=t.replace(/\b(oi|olá|ola|ei|escuta|ouve|vem cá|vem ca)\s+(?:embora|vara|barra|para)\b/gi,'$1 Bara');
-  t=t.replace(/\bfala\s+(?:embora|vara|barra)\b/gi,'fala Bara');
-  t=t.replace(/\b(ouvindo|falando|conversando|comigo)\s+(?:embora|vara|barra|para)\s*([?.!]*)$/i,'$1, Bara$2');
-  if(/^(?:vara|barra)\s*[?.!]*$/i.test(t)) t='Bara';
-  t=t.replace(/\b(?:vara|barra)\s*([?.!]*)$/i,'Bara$1');
-  return t;
-}
-function ptVoiceCommand(text){
-  var t=norm(fixBaraHeard(text));
-  if(/^(pular|pula|proxima|proximo|passa|passar|outra pergunta)$/.test(t)) return 'skip';
-  if(/^(repete|repita|repetir|fala de novo|ouvir de novo|nao entendi|não entendi)$/.test(t)) return 'replay';
-  if(/^(sair|sai|parar|para|chega|encerrar|terminar)$/.test(t)) return 'exit';
-  if(/^(ajuda|me ajuda|o que eu faco)$/.test(t)) return 'help';
-  return null;
-}
 function esc(s){ return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); } /* v1.7: texto do usuário/da IA no balão — nunca HTML cru */
 function stripArticles(s){ return norm(s).replace(/^(a|an|the|o|a|os|as|um|uma|el|la|los|las|un|una|le|la|les|il|lo|gli|le)\s+/,''); }
 
@@ -1208,7 +1182,7 @@ function baraSyncProgress(){
   clearTimeout(baraSyncTimer);
   baraSyncTimer=setTimeout(function(){
     var prog={}; Object.keys(S.user).forEach(function(k){ if(k!=='pass') prog[k]=S.user[k]; });
-    prog.language=S.lang||'en'; prog.filter=!!(S.user&&S.user.filter===true); prog.swear=prog.filter;
+    prog.language=S.lang||'en';
     baraApi('/api/progress',{progress:prog}).catch(function(){});
   },800);
 }
@@ -1216,7 +1190,6 @@ function baraApplyServerUser(j,pass){
   var local=ACCOUNTS[j.user.email]||{};
   var prog=j.progress||{};
   S.user=Object.assign({},local,prog,{name:j.user.name,email:j.user.email,gender:j.user.gender||local.gender||regGender,pass:hashPass(pass)});
-  S.user.filter=(typeof prog.filter==='boolean') ? prog.filter : ((typeof prog.swear==='boolean') ? prog.swear : local.filter===true); /* sem filtro: padrao DESLIGADO, so opt-in adulto */
   S.user.xp=Math.max(local.xp||0,prog.xp||0);
   S.user.coins=Math.max(local.coins||0,prog.coins||0);
   if(!S.user.seen) S.user.seen={};
@@ -1278,12 +1251,12 @@ function buscarVozMuse(text, lang, rate){
   var base=(typeof BARA_API!=='undefined' && BARA_API && BARA_API!=='.') ? BARA_API : 'https://bara-server-production-29e04c98.up.railway.app';
   var tentativa=function(n){
     var ctrl=(typeof AbortController!=='undefined') ? new AbortController() : null;
-    var to=setTimeout(function(){ if(ctrl) try{ctrl.abort();}catch(e){} }, 6000);
+    var to=setTimeout(function(){ if(ctrl) try{ctrl.abort();}catch(e){} }, 9000);
     return fetch(base+'/api/voz',{method:'POST',headers:baraAuthHeaders(),
       body:JSON.stringify({text:text, lang:lang||'pt-BR', rate:rate||S.voiceRate}),
       signal:ctrl?ctrl.signal:undefined})
     .then(function(r){ clearTimeout(to); if(!r.ok) throw new Error('voz '+r.status); return r.blob(); })
-    .catch(function(e){ clearTimeout(to); if(n<2) return new Promise(function(res){ setTimeout(res, n*200); }).then(function(){ return tentativa(n+1); }); throw e; });
+    .catch(function(e){ clearTimeout(to); if(n<3) return new Promise(function(res){ setTimeout(res, n*200); }).then(function(){ return tentativa(n+1); }); throw e; });
   };
   var pr=tentativa(1);
   vozMuseCache[chave]=pr;
@@ -1309,7 +1282,7 @@ function falarVozMuse(text, lang, rate, myId, finish){
         var limpar=function(){ if(baraMouthAudio===a){ baraMouthAudio=null; baraMouthEnvelope=null; } };
         a.onplaying=function(){ if(S.ttsActiveId===myId){ setSpeaking(true); if(typeof karaokeSyncAudio==='function') karaokeSyncAudio(a,text); } };
         a.onwaiting=function(){ if(S.ttsActiveId===myId && !a.ended) setSpeaking(false); };
-        a.onpause=function(){ if(S.ttsActiveId===myId && !a.ended && baraAudioAtual===a){ setSpeaking(false); /* toque na tela/foco nao cala: se pausou sem ordem de parar, retoma */ setTimeout(function(){ if(S.ttsActiveId===myId && baraAudioAtual===a && !a.ended && a.paused){ var p2=a.play(); if(p2&&p2.catch)p2.catch(function(){}); } },120); } };
+        a.onpause=function(){ if(S.ttsActiveId===myId && !a.ended && baraAudioAtual===a) setSpeaking(false); };
         a.onended=function(){ if(typeof karaokeFinishAudio==='function') karaokeFinishAudio(a); try{URL.revokeObjectURL(url);}catch(e){} if(baraAudioAtual===a) baraAudioAtual=null; limpar(); if(!settled){settled=true; resolve(true);} finish(myId); };
         a.onerror=function(){ try{URL.revokeObjectURL(url);}catch(e){} if(baraAudioAtual===a) baraAudioAtual=null; limpar(); setSpeaking(false); fail(); };
         var pr=a.play(); if(pr && pr.catch) pr.catch(function(){ limpar(); setSpeaking(false); fail(); });
@@ -1324,13 +1297,13 @@ function ttsSpeak(text, lang, rate){
   if(!text || !String(text).trim()) return Promise.resolve();
   return new Promise(function(resolve){
     var myId='bara-'+(++ttsSeq)+'-'+Date.now();
-    S.ttsBusy = true; S.ttsActiveId = myId; S.currentBaraText=text; if(typeof recordBaraSpeech==='function') recordBaraSpeech(text,false); if(typeof ambientStopRecognition==='function') ambientStopRecognition(false); /* boca ainda fechada: a voz nao comecou */
+    S.ttsBusy = true; S.ttsActiveId = myId; if(typeof ambientStopRecognition==='function') ambientStopRecognition(false); /* boca ainda fechada: a voz nao comecou */
     var done=false, timer=null;
     var finish=function(id){
       if(id && id!==myId) return; /* fim de uma frase antiga nao fecha a atual */
       if(done) return; done=true;
       if(S.ttsActiveId===myId){ S.ttsActiveId=null; S.ttsBusy=false; }
-      setSpeaking(false); if(timer) clearTimeout(timer); if(typeof markBaraSpeechEnded==='function') markBaraSpeechEnded(text); if(typeof bargeSpeechEnded==='function') bargeSpeechEnded(); if(typeof ambientSyncSoon==='function') ambientSyncSoon(250); resolve();
+      setSpeaking(false); if(timer) clearTimeout(timer); if(typeof ambientSyncSoon==='function') ambientSyncSoon(250); resolve();
     };
     window.__baraTtsDone = finish;
     var started=false;
@@ -1339,8 +1312,7 @@ function ttsSpeak(text, lang, rate){
       /* VOZ FIXA (Alex): so a voz da Muse do servidor, para tudo.
          Se ela falhar depois das novas tentativas, a Bara NAO troca
          para outra voz: fica o texto na tela e o microfone reabre. */
-      if(typeof karaokePrepare==='function') karaokePrepare(text); /* amarelo so anda com o audio real (onplaying) */
-      if(typeof bargeStart==='function') bargeStart(text); /* v4.0 barge-in: microfone escuta enquanto ela fala */
+      if(typeof karaokePrepare==='function') karaokePrepare(text);
       falarVozMuse(text, lang, rate, myId, finish).then(function(ok){
         if(!ok && !done) finish(myId);
       });
@@ -1364,9 +1336,8 @@ function speakParts(parts){
 }
 /* Para a voz da Bara na hora e cancela o resto da sequência de fala. */
 function stopBaraSpeech(){
-  if(typeof Barge!=='undefined' && Barge.active && !Barge.converting && typeof bargeStop==='function') bargeStop(true);
-  S.speechGen=(S.speechGen||0)+1;
   if(typeof karaGen!=='undefined'){ karaGen++; if(typeof karaTimer!=='undefined' && karaTimer) clearInterval(karaTimer); karaTimer=null; if(typeof karaAudio!=='undefined') karaAudio=null; }
+  S.speechGen=(S.speechGen||0)+1;
   pararAudioMuse();
   try{ if(window.AndroidTTS) AndroidTTS.stop(); }catch(e){}
   try{ if('speechSynthesis' in window) speechSynthesis.cancel(); }catch(e){}
@@ -1374,321 +1345,18 @@ function stopBaraSpeech(){
   if(window.__baraTtsDone) window.__baraTtsDone();
   if(typeof ambientSyncSoon==='function') ambientSyncSoon(250);
 }
-/* INTERRUPCAO (Alex): tocar no microfone enquanto ela fala cala a
-   voz NA HORA (audio do servidor, TTS nativo e karaoke), cancela o
-   resto da sequencia e abre a escuta do turno atual. Ela espera a
-   fala COMPLETA (settle/silencio existentes) e so entao responde. */
-function baraFalando(){ return !!(S.ttsBusy || baraAudioAtual); }
-function interromperBaraEOuvir(){
-  if(!baraFalando()) return false;
-  stopBaraSpeech();
-  S.micStoppedByUser=false; S.listenRestarts=0;
-  if(S.mode && S.waiting && !(S.mode==='math' && S.mathSub==='lesson')){
-    /* speakThenListen tambem agenda openMic em 300ms ao resolver;
-       abrir ja e o reagendado apenas renova o turno vazio. */
-    openMic();
-  } else if(typeof Ambient!=='undefined'){
-    Ambient.busy=false; Ambient.enabled=true; Ambient.paused=false; Ambient.permissionDenied=false;
-    if(typeof ambientPrefSet==='function') ambientPrefSet('on');
-    if(typeof ambientSyncSoon==='function') ambientSyncSoon(120);
-  }
-  return true;
-}
-
-/* ===== v4.0 BARGE-IN: interromper falando, sem tocar =====
-   Enquanto a Bara fala, o microfone fica aberto escutando. So
-   interrompe com fala DISTINTA da dela: palavras ouvidas que nao
-   estao na frase atual dela (filtro anti-eco por palavra, com
-   tolerancia de 1 letra) — o eco da propria voz dela no
-   alto-falante volta como palavras da frase dela e e ignorado.
-   Regras: 2+ palavras distintas, ou 1 palavra distinta forte
-   (resposta esperada, palavra de interrupcao, ou nivel alto),
-   calam a voz NA HORA. A MESMA sessao do reconhecedor vira a
-   escuta do turno (ou a escuta ambiente), entao o comeco da fala
-   dele nao se perde: ela espera a fala COMPLETA (silencio/settle
-   existentes) e so entao responde. Tocar no microfone continua
-   interrompendo tambem. No site, getUserMedia pede
-   echoCancellation/noiseSuppression quando disponivel. */
-var Barge={active:false,route:'',seq:0,text:'',partial:'',maxRms:-99,lastRms:-99,restarts:0,disabled:false,converting:false,stopTimer:null,sr:null,stream:null,ctx:null,vadTimer:null,startedAt:0,speechStartedAt:0,candWords:[],candSince:0,candCount:0};
-var BARGE_STOP_WORDS={para:1,pare:1,espera:1,calma:1,bara:1,escuta:1,ouve:1,ouvi:1,stop:1,wait:1,chega:1,pera:1,perai:1};
-function bargeCanRun(){
-  if(Barge.disabled || S.micTest || document.hidden) return false;
-  if(!speechAvailable()) return false;
-  var screen=(typeof ambientCurrentScreen==='function')?ambientCurrentScreen():(S.currentScreen||'');
-  if(screen==='authScreen' && !S.user) return false; /* senha nunca por voz */
-  if(S.mode && S.waiting) return true; /* estudo/conversa: ele pode interromper a pergunta/resposta */
-  if(typeof Ambient!=='undefined' && Ambient.enabled && !Ambient.paused && !Ambient.permissionDenied) return true;
-  return false;
-}
-function bargeDistinct(txt){
-  var heard=echoTokens(txt||'');
-  var bubbleTxt=''; try{ var bb=$('stageBubble'); if(bb) bubbleTxt=bb.textContent||''; }catch(e){}
-  var recent=(S.recentBaraSpeech||[]).map(function(x){return x.text;}).join(' ');
-  var speech=echoTokens((S.currentBaraText||'')+' '+(S.lastBaraSpeech||'')+' '+recent+' '+bubbleTxt);
-  if(!heard.length) return {distinct:[],heard:heard,ratio:0};
-  var seen={},distinct=[];
-  heard.forEach(function(w){
-    if(seen[w]) return; seen[w]=1;
-    if(w.length<3 && !BARGE_STOP_WORDS[w]) return; /* palavra curta torta do eco nao conta */
-    if(!echoTokenIn(w,speech)) distinct.push(w);
-  });
-  return {distinct:distinct,heard:heard,ratio:distinct.length/heard.length};
-}
-/* v4.0 fix (Alex: ela parava sozinha no meio, sem ele falar):
-   eco torto da propria voz gera 2 palavras "distintas" facil, entao
-   2 palavras NAO interrompem mais. Forte (>=5 distintas, maioria da
-   frase) interrompe na hora; medio (>=3 distintas, ou "para/espera"
-   + outra palavra, ou resposta esperada) so com CONFIRMACAO: a mesma
-   fala distinta precisa persistir em parciais seguintes por >=450ms.
-   Palavra de parada sozinha: 3 confirmacoes em >=900ms. Nivel RMS
-   nao vale: a voz dela no alto-falante tambem e alta. */
-function bargeCandidate(txt){
-  if(typeof isSubstantialEcho==='function' && isSubstantialEcho(txt)) return null;
-  var d=bargeDistinct(txt);
-  if(!d.distinct.length) return null;
-  var clean=d.distinct.join(' ');
-  var hasStop=d.distinct.some(function(w){return !!BARGE_STOP_WORDS[w];});
-  var expectedHit=!!(S.expected && S.expected.length && typeof matchesExpected==='function' && matchesExpected(clean));
-  if(d.distinct.length>=5 && d.ratio>=0.65) return {clean:clean,level:'strong',words:d.distinct};
-  if(d.distinct.length>=3 && d.ratio>=0.55) return {clean:clean,level:'medium',words:d.distinct};
-  if(hasStop && d.distinct.length>=2) return {clean:clean,level:'medium',words:d.distinct};
-  if(expectedHit && d.distinct.length>=2) return {clean:clean,level:'medium',words:d.distinct};
-  if(hasStop || expectedHit) return {clean:clean,level:'weak',words:d.distinct};
-  return null;
-}
-function bargeShouldTrigger(txt){
-  var c=bargeCandidate(txt);
-  return (c && c.level==='strong') ? c.clean : null;
-}
-function bargeConfirm(txt,isFinal){
-  var c=bargeCandidate(txt);
-  if(!c){ Barge.candWords=[]; Barge.candSince=0; Barge.candCount=0; return null; }
-  if(c.level==='strong') return c.clean;
-  var now=Date.now();
-  var overlap=c.words.filter(function(w){return Barge.candWords.indexOf(w)>=0;}).length;
-  if(overlap>=Math.min(2,c.words.length) && Barge.candSince){
-    Barge.candCount++; Barge.candWords=c.words;
-  }else{
-    Barge.candWords=c.words; Barge.candSince=now; Barge.candCount=1;
-    return null; /* primeira vez que aparece: pode ser eco torto */
-  }
-  var elapsed=now-Barge.candSince;
-  if(c.level==='medium' && Barge.candCount>=2 && elapsed>=450) return c.clean;
-  if(c.level==='weak' && Barge.candCount>=3 && elapsed>=900) return c.clean;
-  if(isFinal && c.level==='medium' && elapsed>=450) return c.clean;
-  return null;
-}
-function bargeStart(text){
-  if(Barge.stopTimer){ clearTimeout(Barge.stopTimer); Barge.stopTimer=null; }
-  Barge.text=text||Barge.text; Barge.speechStartedAt=Date.now(); Barge.candWords=[]; Barge.candSince=0; Barge.candCount=0;
-  if(Barge.active || !bargeCanRun()) return;
-  /* nao rouba o microfone de um turno ja ouvindo de verdade */
-  if(S.listenActive && S.turn && !S.ttsBusy) return;
-  Barge.active=true; Barge.partial=''; Barge.maxRms=-99; Barge.lastRms=-99; Barge.startedAt=Date.now();
-  var seq=++Barge.seq;
-  var langs=(S.turnRecLangs && S.turnRecLangs.length)?S.turnRecLangs:['pt-BR'];
-  if(!(S.mode && S.waiting)) langs=['pt-BR'].concat(langs.filter(function(l){return l!=='pt-BR';}));
-  try{
-    if(window.AndroidSpeech && AndroidSpeech.isAvailable && AndroidSpeech.isAvailable()){
-      Barge.route='native';
-      try{ if(AndroidSpeech.setFastAnswer) AndroidSpeech.setFastAnswer(false); }catch(e){}
-      var arg=langs.length>1?langs.join(','):langs[0];
-      if(AndroidSpeech.startListeningMode) AndroidSpeech.startListeningMode(arg, S.recMode!=='online');
-      else AndroidSpeech.startListening(arg);
-      diagLog('barge-in: microfone aberto enquanto ela fala (nativo)');
-      return;
-    }
-  }catch(e){ diagLog('barge-in nativo falhou: '+e.message); }
-  var SRc=window.SpeechRecognition||window.webkitSpeechRecognition;
-  if(SRc){
-    try{
-      var rec=new SRc(); Barge.sr=rec; Barge.route='sr';
-      rec.lang=langs[0]; rec.interimResults=true; rec.maxAlternatives=1;
-      try{ rec.continuous=true; }catch(e){}
-      rec.onresult=function(ev){
-        if(seq!==Barge.seq || !Barge.active) return;
-        var txt=''; for(var i=0;i<ev.results.length;i++){ txt+=ev.results[i][0].transcript+' '; }
-        bargeHeard(txt.trim(), ev.results[ev.results.length-1].isFinal);
-      };
-      rec.onerror=function(ev){ if(seq!==Barge.seq) return; bargeError((ev&&ev.error)||'error'); };
-      rec.onend=function(){ if(seq!==Barge.seq || !Barge.active) return; bargeError('nomatch'); };
-      rec.start();
-      diagLog('barge-in: microfone aberto enquanto ela fala (web SR)');
-      return;
-    }catch(e){ Barge.sr=null; }
-  }
-  if(webRecordAvailable()){ Barge.route='vad'; bargeStartVad(seq); return; }
-  Barge.active=false; Barge.route='';
-}
-function bargeStartVad(seq){
-  /* Site sem SpeechRecognition: nivel com cancelamento de eco.
-     Calibra o nivel da voz dela no comeco e so dispara com som
-     bem acima dela, sustentado — depois abre a escuta normal. */
-  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(stream){
-    if(seq!==Barge.seq || !Barge.active){ stream.getTracks().forEach(function(t){t.stop();}); return; }
-    Barge.stream=stream;
-    var AC=window.AudioContext||window.webkitAudioContext;
-    if(!AC){ bargeStop(); return; }
-    Barge.ctx=new AC();
-    var src=Barge.ctx.createMediaStreamSource(stream);
-    var an=Barge.ctx.createAnalyser(); an.fftSize=512; src.connect(an);
-    var data=new Uint8Array(an.fftSize);
-    var base=0, baseN=0, loudSince=0, t0=Date.now();
-    Barge.vadTimer=setInterval(function(){
-      if(seq!==Barge.seq || !Barge.active || !baraFalando()){ bargeStop(); return; }
-      an.getByteTimeDomainData(data);
-      var sum=0; for(var i=0;i<data.length;i++){ var v=(data[i]-128)/128; sum+=v*v; }
-      var level=Math.sqrt(sum/data.length), now=Date.now();
-      if(now-t0<900){ base=Math.max(base,level); baseN++; return; }
-      var th=Math.max(0.16, base*3.4);
-      if(level>th){ if(!loudSince) loudSince=now; if(now-loudSince>=900){ bargeTrigger(''); } /* 600ms sustentado: toque na tela/ruido curto nao interrompe */ }
-      else loudSince=0;
-    },90);
-  }).catch(function(){ Barge.disabled=true; bargeStop(); });
-}
-function bargeStop(forceNative){
-  var wasNative=(Barge.route==='native');
-  Barge.seq++; Barge.active=false; Barge.route=''; Barge.partial='';
-  if(Barge.stopTimer){ clearTimeout(Barge.stopTimer); Barge.stopTimer=null; }
-  if(Barge.vadTimer){ clearInterval(Barge.vadTimer); Barge.vadTimer=null; }
-  try{ if(Barge.sr){ Barge.sr.onresult=null; Barge.sr.onerror=null; Barge.sr.onend=null; Barge.sr.stop(); } }catch(e){}
-  Barge.sr=null;
-  try{ if(Barge.stream){ Barge.stream.getTracks().forEach(function(t){t.stop();}); } }catch(e){}
-  Barge.stream=null;
-  try{ if(Barge.ctx) Barge.ctx.close(); }catch(e){}
-  Barge.ctx=null;
-  /* v4.0 fix: timer pos-fala NAO pode matar o microfone do turno que ja abriu (tela vermelha sem ouvir). So para o nativo se ele ainda e do barge-in ou forcado por quem vai abrir outra escuta. */
-  if(wasNative && (forceNative || !(S.turn && S.listenActive))){ try{ if(window.AndroidSpeech) AndroidSpeech.stopListening(); }catch(e){} }
-}
-function bargeSpeechEnded(){
-  /* Fim de uma frase: se outra comecar logo (sequencia), o barge
-     continua; se ela calou de vez, fecha e a escuta normal assume. */
-  if(!Barge.active) return;
-  if(Barge.stopTimer) clearTimeout(Barge.stopTimer);
-  Barge.stopTimer=setTimeout(function(){
-    Barge.stopTimer=null;
-    if(!baraFalando() && Barge.active) bargeStop();
-  },650);
-}
-function bargeError(reason){
-  if(!Barge.active) return;
-  if(reason==='permission' || reason==='not-allowed' || reason==='service-not-allowed' || reason==='unavailable'){
-    Barge.disabled=true; bargeStop(); diagLog('barge-in desligado: '+reason+' (toque no microfone continua valendo)'); return;
-  }
-  /* silencio/eco/timeout enquanto ela ainda fala: reabre quieto */
-  var wasRoute=Barge.route;
-  Barge.active=false; Barge.route=''; Barge.sr=null;
-  if(baraFalando() && Barge.restarts<12){
-    Barge.restarts++;
-    setTimeout(function(){ if(baraFalando() && !Barge.active) bargeStart(Barge.text); },450);
-  }
-}
-function bargeHeard(txt, isFinal){
-  if(!Barge.active || !txt) return;
-  Barge.partial=txt;
-  if(Date.now()-(Barge.speechStartedAt||0)<700 && !bargeShouldTrigger(txt)) return; /* eco do inicio da frase dela */
-  var clean=bargeConfirm(txt,isFinal);
-  if(clean!==null){ bargeTrigger(clean); return; }
-  if(isFinal){
-    /* frase inteira era eco dela: continua escutando a proxima */
-    Barge.partial='';
-    if(baraFalando()) bargeError('nomatch');
-  }
-}
-function bargeTrigger(clean){
-  if(!Barge.active && clean) return;
-  var route=Barge.route, sr=Barge.sr;
-  diagLog('barge-in: ele falou por cima ("'+(clean||'voz detectada')+'") — ela cala e escuta');
-  Barge.converting=true;
-  stopBaraSpeech(); /* cala audio/TTS/karaoke e cancela o resto */
-  Barge.converting=false;
-  Barge.active=false; Barge.route=''; Barge.sr=null; Barge.seq++;
-  if(Barge.vadTimer){ clearInterval(Barge.vadTimer); Barge.vadTimer=null; }
-  try{ if(Barge.stream){ Barge.stream.getTracks().forEach(function(t){t.stop();}); } }catch(e){}
-  Barge.stream=null;
-  try{ if(Barge.ctx) Barge.ctx.close(); }catch(e){}
-  Barge.ctx=null;
-  S.micStoppedByUser=false; S.listenRestarts=0; S.turnToken++; /* invalida o openMic pos-fala: a sessao convertida ja esta ouvindo */
-  if(S.mode && S.waiting && !(S.mode==='math' && S.mathSub==='lesson')){
-    if(route==='vad' || !clean){ openMic(); return; }
-    /* mesma sessao vira o turno: nao perde o comeco da fala dele */
-    if(S.turn) endTurn(S.turn);
-    S.listenLang=S.turnRecLang||S.listenLang||'pt-BR';
-    var t={ id:++S.turnSeq, delivered:false, spoke:true, userStopped:false, watchdog:null, grace:null, settle:null, partialSettle:null, partialCap:null, echoTimer:null, echoPartial:'', echoSeen:false, remind:null, endRestart:null, firstPartialAt:0, openedAt:Date.now()-3000, lastPartial:'' };
-    S.turn=t; S.listenActive=true;
-    if(S.mode==='free' && !S.onHeard) S.onHeard=freeHeard;
-    $('micBtn').classList.add('listening');
-    $('stageStatus').textContent='Ouvindo... pode falar!';
-    armWatchdog(t);
-    if(route==='sr' && sr){
-      S.webRec=sr;
-      sr.onresult=function(ev){
-        if(S.turn!==t || t.delivered) return;
-        var txt=''; for(var i=0;i<ev.results.length;i++){ txt+=ev.results[i][0].transcript+' '; }
-        txt=txt.trim();
-        var d=bargeDistinct(txt); var use=d.distinct.length?d.distinct.join(' '):txt;
-        if(ev.results[ev.results.length-1].isFinal){ S.webRec=null; handleHeard(use); }
-        else handlePartial(t,use);
-      };
-      sr.onerror=function(ev){ S.webRec=null; if(S.turn!==t) return; var er=(ev&&ev.error)||'error'; handleSpeechError(er==='no-speech'?'nomatch':er); };
-      sr.onend=function(){ if(S.webRec===sr) S.webRec=null; if(S.turn===t && !t.delivered && t.lastPartial) judgePartialOrNotUnderstood(t); };
-    }
-    var seedWords=clean.split(/\s+/).filter(Boolean);
-    var seedOk=seedWords.length<=4 || (S.expected&&matchesExpected(clean)) || seedWords.some(function(w){return !!BARGE_STOP_WORDS[norm(w)];});
-    if(seedOk && !isEchoText(clean,t)) handlePartial(t,clean); /* eco torto nao semeia julgamento: escuta limpa */
-    else { t.echoSeen=true; $('stageLive').textContent=''; $('stageStatus').textContent='Ouvindo... pode falar!'; }
-    return;
-  }
-  /* fora de estudo/conversa: vira a escuta ambiente com o que ele disse */
-  if(typeof Ambient!=='undefined'){
-    Ambient.busy=false; Ambient.enabled=true; Ambient.paused=false; Ambient.permissionDenied=false;
-    if(route==='native' || route==='sr'){
-      Ambient.active=true; Ambient.route=(route==='native'?'native':'sr'); Ambient.partial=clean||'';
-      if(route==='sr' && sr){
-        Ambient.sr=sr;
-        sr.onresult=function(ev){
-          var txt=''; for(var i=ev.resultIndex;i<ev.results.length;i++) txt+=ev.results[i][0].transcript;
-          txt=txt.trim(); var d=bargeDistinct(txt); var use=d.distinct.length?d.distinct.join(' '):txt;
-          if(use){ Ambient.partial=use; ambientSetUI('hearing','Você está dizendo: “'+use+'”'); }
-          var last=ev.results[ev.results.length-1];
-          if(last && last.isFinal && use) ambientDeliver(use);
-        };
-        sr.onerror=function(ev){ var er=(ev&&ev.error)||'error'; if(Ambient.partial && (er==='no-speech'||er==='aborted')) ambientDeliver(Ambient.partial); else { ambientStopRecognition(false); ambientRestart(500); } };
-        sr.onend=function(){ if(Ambient.active && Ambient.route==='sr'){ if(Ambient.partial) ambientDeliver(Ambient.partial); else { ambientStopRecognition(false); ambientRestart(500); } } };
-      }
-      ambientSetUI('hearing','Estou te ouvindo... pode falar!');
-      if(clean && route==='native' && clean.split(/\s+/).filter(Boolean).length<=4) ambientNativePartial(clean);
-      return;
-    }
-    if(typeof ambientPrefSet==='function') ambientPrefSet('on');
-    if(typeof ambientSyncSoon==='function') ambientSyncSoon(120);
-  }
-}
-
 /* Registra a última fala da Bara para o filtro anti-eco: quem fala por
    speakParts direto (resultado/correção da matemática) precisa chamar
    isto, senão a referência fica sendo uma fala antiga e o eco do que
    ela acabou de dizer pode ser tratado como resposta/problema novo. */
-function recordBaraSpeech(text, ended){
-  var clean=String(text||'').trim(); if(!clean) return;
-  var now=Date.now();
-  S.lastBaraSpeech=clean; S.lastBaraSpeechNorm=norm(clean); S.lastBaraSpeechAt=now;
-  if(ended) S.lastBaraSpeechEndedAt=now;
-  S.recentBaraSpeech=(S.recentBaraSpeech||[]).filter(function(x){ return now-(x.endedAt||x.at||0)<45000; });
-  var last=S.recentBaraSpeech[S.recentBaraSpeech.length-1];
-  if(last && last.norm===S.lastBaraSpeechNorm && now-last.at<1500){ last.at=now; if(ended) last.endedAt=now; return; }
-  S.recentBaraSpeech.push({text:clean,norm:S.lastBaraSpeechNorm,at:now,endedAt:ended?now:0});
-  if(S.recentBaraSpeech.length>16) S.recentBaraSpeech=S.recentBaraSpeech.slice(-16);
+function noteBaraSpeech(text){
+  S.lastBaraSpeech=text||'';
+  S.lastBaraSpeechNorm=norm(S.lastBaraSpeech);
 }
-function markBaraSpeechEnded(text){
-  var now=Date.now(), n=norm(text||'');
-  S.lastBaraSpeechEndedAt=now;
-  (S.recentBaraSpeech||[]).forEach(function(x){ if(!n || x.norm===n || x.norm.indexOf(n)>=0 || n.indexOf(x.norm)>=0) x.endedAt=now; });
-}
-function noteBaraSpeech(text){ recordBaraSpeech(text,false); }
 /* Fala e, ao terminar, abre o microfone (só quando ela está em silêncio). */
 function speakThenListen(parts, recLang, expectedList, onHeard){
-  recordBaraSpeech(parts.map(function(p){ return p[0]; }).join(' '), false);
+  S.lastBaraSpeech = parts.map(function(p){ return p[0]; }).join(' ');
+  S.lastBaraSpeechNorm = norm(S.lastBaraSpeech);
   S.expected = expectedList||[];
   /* v1.9 — recLang pode ser uma lista ['pt-BR','en-US'] (conversa
      livre bilíngue): o primeiro é o idioma principal da escuta e a
@@ -1711,7 +1379,7 @@ function speakThenListen(parts, recLang, expectedList, onHeard){
   S.nomatchCount = 0;
   S.listenRestarts = 0;
   S.echoRestarts = 0; /* reaberturas por eco nao contam como tentativa dele */
-  S.silentReopens = 0; S.micHealthRestarts=0; /* v1.3: reaberturas por fechar sem resultado */
+  S.silentReopens = 0; /* v1.3: reaberturas por fechar sem resultado */
   /* v1.5 — pergunta nova sempre começa no modo offline (o preferido) e
      com a tentativa online zerada: o retorno para online vale por
      pergunta, e a próxima pergunta tenta o offline de novo. */
@@ -1735,7 +1403,7 @@ function speakThenListen(parts, recLang, expectedList, onHeard){
      temporizador quando outra pergunta começa. */
   var myToken = ++S.turnToken;
   return speakParts(parts).then(function(){
-    return new Promise(function(res){ setTimeout(function(){ if (S.turnToken === myToken && S.mode) openMic(); res(); }, 150); /* folga de 300 ms depois que ela termina de falar, para o eco do alto-falante morrer antes de o microfone abrir */ });
+    return new Promise(function(res){ setTimeout(function(){ if (S.turnToken === myToken && S.mode) openMic(); res(); }, 300); /* folga de 300 ms depois que ela termina de falar, para o eco do alto-falante morrer antes de o microfone abrir */ });
   });
 }
 /* Inicio/fim REAIS da voz, vindos do TTS nativo com o id da frase:
@@ -1768,16 +1436,16 @@ window.__onTtsError = function(reason, id){ if(id && window.__baraTtsDone) windo
    microfone verde, e cada toque no microfone podia travar de novo. */
 var LISTEN_TIMEOUT_MS = 45000; /* v1.3: vigia de 45 s sem nenhuma fala (era 20 s) — não desiste depois de 5 s de silêncio */
 var RESULT_GRACE_MS = 6000; /* v2.1 corrigida: depois do fim da fala, espera o resultado por 6 s (era 8 s) — só como rede de segurança quando NÃO há parcial; com parcial, quem julga é o settle de 0,8 s / silêncio de 1,2 s / teto de 3,5 s, nunca esta graça */
-var PARTIAL_SETTLE_MS = 1000; /* espera-completa: fim da fala + 1,6 s p/ resultado final */ /* v2.1 corrigida: depois do fim da fala, se o resultado final não chegar em 0,8 s e existir uma parcial, julga a parcial na hora (era 2,5 s na v1.4 — ele já parou de falar, esperar 2,5 s era o atraso que o Alex via na tela) */
-var PARTIAL_QUIET_MS = 1500; /* espera-completa: 2,4 s de silencio antes de julgar resposta */ /* v2.1 corrigida: nos modos de RESPOSTA (Perguntas, conversa guiada, Frases-armadilha, treino de matemática) a parcial é julgada 1,2 s depois de parar de mudar — era 2 s na v2.1 e 6 s na v1.9, e mesmo assim o Alex relatou atraso no aparelho dele. Se a parcial já contém a resposta esperada, nem isso espera: confirma na hora (maybeFastConfirm). */
-var PARTIAL_QUIET_SOLVE_MS = 2000; /* espera-completa */ /* v2.1 corrigida: no resolver de matemática (ditar o problema, sem resposta esperada) mantém 2 s para não cortar a pausa de quem está pensando no problema */
-var PARTIAL_QUIET_FREE_MS = 1700; /* espera-completa: conversa livre 3 s de silencio */ /* v2.1: na conversa livre a frase pode ser longa, então o prazo é maior (4 s) para não cortar no meio — mas sem os 6 s de antes, que pareciam travamento. */
+var PARTIAL_SETTLE_MS = 1600; /* espera-completa: fim da fala + 1,6 s p/ resultado final */ /* v2.1 corrigida: depois do fim da fala, se o resultado final não chegar em 0,8 s e existir uma parcial, julga a parcial na hora (era 2,5 s na v1.4 — ele já parou de falar, esperar 2,5 s era o atraso que o Alex via na tela) */
+var PARTIAL_QUIET_MS = 2400; /* espera-completa: 2,4 s de silencio antes de julgar resposta */ /* v2.1 corrigida: nos modos de RESPOSTA (Perguntas, conversa guiada, Frases-armadilha, treino de matemática) a parcial é julgada 1,2 s depois de parar de mudar — era 2 s na v2.1 e 6 s na v1.9, e mesmo assim o Alex relatou atraso no aparelho dele. Se a parcial já contém a resposta esperada, nem isso espera: confirma na hora (maybeFastConfirm). */
+var PARTIAL_QUIET_SOLVE_MS = 2800; /* espera-completa */ /* v2.1 corrigida: no resolver de matemática (ditar o problema, sem resposta esperada) mantém 2 s para não cortar a pausa de quem está pensando no problema */
+var PARTIAL_QUIET_FREE_MS = 3000; /* espera-completa: conversa livre 3 s de silencio */ /* v2.1: na conversa livre a frase pode ser longa, então o prazo é maior (4 s) para não cortar no meio — mas sem os 6 s de antes, que pareciam travamento. */
 var PARTIAL_CAP_MS = 12000; /* espera-completa: teto so seguranca 12 s, nao corta fala longa */ /* v2.1 corrigida — TETO ABSOLUTO nos modos de resposta: no máximo 3,5 s desde a PRIMEIRA parcial não vazia, julga a parcial mais recente, mesmo que o reconhecedor continue mandando parciais (ruído, respiração, eco) e reiniciando o temporizador de silêncio a cada uma — era o caminho que nunca confirmava no aparelho do Alex */
 var ECHO_GUARD_MS = 2200; /* v2.1 (eco): nos primeiros 2,2 s depois de abrir o microfone, palavra solta da pergunta ou a frase da armadilha repetida sao eco da voz dela; depois disso contam como fala dele de verdade */
 var ECHO_WINDOW_MS = ECHO_GUARD_MS;
 var ECHO_REMIND_MS = 14000; /* so eco/silencio por 14 s: lembrete gentil na tela, sem punir e sem falar (falar geraria eco novo) */
 function isAnswerMode(){ return S.mode!=='free' && !!(S.expected && S.expected.length); }
-function partialQuietMs(){ var w=((S.turn&&S.turn.lastPartial)||'').trim().split(/\s+/).filter(Boolean).length; if(w<=2) return 900; /* palavra pequena: pode parar/responder logo */ if(S.mode==='free') return PARTIAL_QUIET_FREE_MS; return isAnswerMode() ? PARTIAL_QUIET_MS : PARTIAL_QUIET_SOLVE_MS; }
+function partialQuietMs(){ var w=((S.turn&&S.turn.lastPartial)||'').trim().split(/\s+/).filter(Boolean).length; if(w<=2) return 1300; /* palavra pequena: pode parar/responder logo */ if(S.mode==='free') return PARTIAL_QUIET_FREE_MS; return isAnswerMode() ? PARTIAL_QUIET_MS : PARTIAL_QUIET_SOLVE_MS; }
 var MAX_RESTARTS = 3; /* reaberturas do microfone por pergunta */
 var MAX_SILENT_REOPENS = 1; /* v1.3: o reconhecedor fechou sem resultado -> reabre sozinho UMA VEZ */
 function clearTurnTimers(t){
@@ -1790,7 +1458,6 @@ function clearTurnTimers(t){
   if(t.echoTimer){ clearTimeout(t.echoTimer); t.echoTimer=null; }
   if(t.remind){ clearTimeout(t.remind); t.remind=null; }
   if(t.endRestart){ clearTimeout(t.endRestart); t.endRestart=null; }
-  if(t.micHealth){ clearTimeout(t.micHealth); t.micHealth=null; }
 }
 /* v1.9 — julga a parcial quando ela para de chegar e nenhum fim de fala /
    resultado / erro aparece: reiniciado a cada parcial nova. */
@@ -1841,62 +1508,14 @@ function echoTokens(txt){
 function echoTokenIn(w, speech){
   return speech.some(function(x){
     if(x===w) return true;
-    if(w.length>=4 && x.length>=4 && (w.indexOf(x)===0 || x.indexOf(w)===0)) return true;
-    if(w.length>=7 && x.length>=7 && Math.abs(w.length-x.length)<=2 && lev(w,x)<=2) return true;
-    return w.length>=4 && x.length>=4 && Math.abs(w.length-x.length)<=1 && lev(w,x)<=1;
+    return w.length>=5 && x.length>=5 && Math.abs(w.length-x.length)<=1 && lev(w,x)<=1;
   });
-}
-function echoCandidates(){
-  var now=Date.now(), out=[], seen={};
-  function add(text,at,endedAt){
-    var clean=String(text||'').trim(), n=norm(clean);
-    if(!clean || seen[n]) return; seen[n]=1;
-    out.push({text:clean,norm:n,tokens:echoTokens(clean),at:at||now,endedAt:endedAt||0});
-  }
-  add(S.currentBaraText,now,0);
-  (S.recentBaraSpeech||[]).forEach(function(x){ if(now-(x.endedAt||x.at||0)<45000) add(x.text,x.at,x.endedAt); });
-  add(S.lastBaraSpeech,S.lastBaraSpeechAt,S.lastBaraSpeechEndedAt);
-  if(typeof Ambient!=='undefined' && Ambient.lastReply) add(Ambient.lastReply,Ambient.lastReplyAt,Ambient.lastReplyAt);
-  return out;
-}
-function echoMatchInfo(txt){
-  var heard=echoTokens(txt), best=null;
-  if(!heard.length) return null;
-  echoCandidates().forEach(function(c){
-    if(!c.tokens.length) return;
-    var matched=0;
-    heard.forEach(function(w){ if(echoTokenIn(w,c.tokens)) matched++; });
-    /* maior sequencia comum (subsequencia) */
-    var dp=[]; for(var i=0;i<=heard.length;i++){ dp[i]=[]; for(var j=0;j<=c.tokens.length;j++) dp[i][j]=0; }
-    for(var i2=1;i2<=heard.length;i2++) for(var j2=1;j2<=c.tokens.length;j2++)
-      dp[i2][j2]=echoTokenIn(heard[i2-1],[c.tokens[j2-1]]) ? dp[i2-1][j2-1]+1 : Math.max(dp[i2-1][j2],dp[i2][j2-1]);
-    var info={heard:heard,matched:matched,ratio:matched/heard.length,lcs:dp[heard.length][c.tokens.length],candidate:c,
-      ageMs:Date.now()-Math.max(c.endedAt||0,c.at||0), speaking:!!(typeof baraFalando==='function' && baraFalando())};
-    if(!best || info.ratio>best.ratio || (info.ratio===best.ratio && info.matched>best.matched)) best=info;
-  });
-  return best;
-}
-function isSubstantialEcho(txt){
-  var heard=echoTokens(txt); if(!heard.length) return false;
-  var n=' '+norm(txt)+' ';
-  /* anuncio dela voltando nunca e comando dele */
-  if(/\b(montei seu estudo|vamos comecar responde falando|pronto .* montei|começando ingles|comecando ingles)\b/.test(n)) return true;
-  var info=echoMatchInfo(txt); if(!info || !info.matched) return false;
-  var recentMs=info.speaking ? 0 : info.ageMs;
-  if(heard.length===1) return info.matched===1 && recentMs<4000;
-  if(heard.length===2) return info.matched===2 && recentMs<8000;
-  if(info.ratio>=0.85 && info.matched>=5 && recentMs<30000) return true;
-  if(info.ratio>=0.65 && info.matched>=4 && recentMs<15000) return true;
-  if(info.ratio>=0.55 && info.matched>=3 && info.lcs>=3 && recentMs<8000) return true;
-  if(info.ratio>=0.45 && info.matched>=4 && recentMs<6000) return true;
-  if(info.ratio>=0.35 && info.matched>=2 && heard.length>=4 && recentMs<3500) return true;
-  return false;
 }
 /* Eco grudado na frente da resposta dele ("quanto é 182 mais 212 394"
    ou a pergunta repetida e depois a resposta): corta o prefixo que é
    só palavras da fala dela e fica com a resposta de verdade. */
 function stripEchoPrefix(txt){
-  var heard=echoTokens(txt), speech=[]; echoCandidates().forEach(function(c){ speech=speech.concat(c.tokens); });
+  var heard=echoTokens(txt), speech=echoTokens(S.lastBaraSpeech||'');
   if(heard.length<3 || !speech.length) return txt;
   var i=0;
   while(i<heard.length && echoTokenIn(heard[i], speech)) i++;
@@ -1904,13 +1523,11 @@ function stripEchoPrefix(txt){
   return txt;
 }
 function isEchoText(txt, t){
-  var expectedOnly=!!(S.mode!=='trap' && S.expected && S.expected.length && matchesExpected(txt) && echoTokens(txt).length<=Math.max.apply(null,S.expected.map(function(e){return echoTokens(e).length;}))+2);
-  if(!expectedOnly && isSubstantialEcho(txt)) return true;
   var heard=echoTokens(txt), speech=echoTokens(S.lastBaraSpeech||'');
   if(!heard.length || !speech.length) return false;
   var elapsed = (t && t.openedAt) ? (Date.now()-t.openedAt) : 999999;
   var inGuard = elapsed < ECHO_GUARD_MS;
-  if(expectedOnly && S.mode!=='free') return false;
+  if(S.mode!=='trap' && S.mode!=='free' && S.expected && S.expected.length && matchesExpected(txt)) return false;
   var matched=heard.filter(function(w){ return echoTokenIn(w, speech); }).length;
   var ratio=matched/heard.length;
   var numsHeard=heard.filter(function(w){ return /^[0-9]/.test(w); });
@@ -1989,24 +1606,20 @@ function handlePartial(t, txt){
   if(!t || t.delivered || S.turn!==t) return;
   var heard=(txt||'').trim();
   if(!heard) return;
-  if(isEchoText(heard, t) || isEchoText(stripEchoPrefix(heard), t)){
+  heard=stripEchoPrefix(heard);
+  if(isEchoText(heard, t)){
     /* Eco da própria voz dela: descarta por completo — não guarda,
        não arma temporizador, não marca erro, não corrige, não avança.
        Ela continua esperando a resposta dele de verdade. */
     t.echoSeen=true;
     diagLog('parcial de eco descartada: "'+heard+'" — esperando a resposta dele');
-    if(t.lastPartial && isEchoText(t.lastPartial,t)) t.lastPartial='';
     if(!t.lastPartial){
-      if(t.partialSettle){ clearTimeout(t.partialSettle); t.partialSettle=null; }
-      if(t.partialCap){ clearTimeout(t.partialCap); t.partialCap=null; }
-      t.firstPartialAt=0;
       $('stageStatus').textContent='Sua vez — estou te ouvindo';
       $('stageLive').textContent='';
     }
     return;
   }
-  heard=stripEchoPrefix(heard);
-  t.spoke=true; t.micAlive=true; S.micHealthRestarts=0; t.lastPartial=heard;
+  t.spoke=true; t.lastPartial=heard;
   if(!t.firstPartialAt){ t.firstPartialAt=Date.now(); armPartialCap(t); }
   armWatchdog(t); armPartialSettle(t);
   diagSet('heard', heard);
@@ -2063,7 +1676,7 @@ function pararGravacaoWeb(){
 function ouvirGravandoWeb(t){
   if(!webRecordAvailable()){ handleSpeechError('unavailable'); return; }
   $('stageStatus').textContent='Liberando o microfone... toque em Permitir se o celular perguntar';
-  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(function(stream){
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
     if(S.turn!==t || t.delivered){ stream.getTracks().forEach(function(tr){tr.stop();}); return; }
     S.webRecStream=stream;
     var mime='';
@@ -2130,8 +1743,6 @@ function ouvirGravandoWeb(t){
 
 function openMic(){
   if(!S.waiting || !S.mode) return;
-  var hadCompetingMic=(typeof Barge!=='undefined' && Barge.active) || (typeof Ambient!=='undefined' && Ambient.active);
-  if(typeof Barge!=='undefined' && Barge.active && typeof bargeStop==='function') bargeStop(true);
   if(typeof ambientStopRecognition==='function') ambientStopRecognition(true);
   /* Aula de matemática é só a Bara ensinando: microfone NUNCA abre nela
      (nem por temporizador atrasado, nem por toque) — senão ela ouve a
@@ -2149,7 +1760,7 @@ function openMic(){
   /* v1.9 — conversa livre bilíngue: a lista inteira do turno (ex.:
      ['pt-BR','en-US']) vale para a escuta; o primeiro é o principal. */
   var recLangs = (S.turnRecLangs && S.turnRecLangs.length) ? S.turnRecLangs : [S.listenLang];
-  var t={ id:++S.turnSeq, delivered:false, spoke:false, micAlive:false, micHealth:null, userStopped:false, watchdog:null, grace:null, settle:null, partialSettle:null, partialCap:null, echoTimer:null, echoPartial:'', echoSeen:false, remind:null, endRestart:null, firstPartialAt:0, openedAt:Date.now(), lastPartial:'' };
+  var t={ id:++S.turnSeq, delivered:false, spoke:false, userStopped:false, watchdog:null, grace:null, settle:null, partialSettle:null, partialCap:null, echoTimer:null, echoPartial:'', echoSeen:false, remind:null, endRestart:null, firstPartialAt:0, openedAt:Date.now(), lastPartial:'' };
   S.turn=t; S.listenActive=true; S.micStoppedByUser=false;
   /* v1.9 — conversa livre: se o microfone for aberto (toque no botão)
      depois que a resposta anterior já consumiu o S.onHeard, rearma o
@@ -2175,8 +1786,6 @@ function openMic(){
     if(S.turn!==t || t.delivered || t.lastPartial) return;
     $('stageStatus').textContent='Sua vez — estou te ouvindo. Pode falar!';
   }, ECHO_REMIND_MS);
-  var startRecognitionNow=function(){
-    if(S.turn!==t || t.delivered || S.micStoppedByUser) return;
   try{
     if(window.AndroidSpeech && AndroidSpeech.isAvailable && AndroidSpeech.isAvailable()){
       /* v1.5 — abre já no modo atual (offline, ou online depois do
@@ -2222,26 +1831,8 @@ function openMic(){
     S.listenActive=false; $('micBtn').classList.remove('listening');
     endTurn(t);
   }
-    /* v4.0 saude do microfone: se o nativo nao der sinal de vida
-       (ready/began/rms/parcial) em 3s, a sessao morreu em silencio
-       (conflito barge/ambiente) — reabre sozinho em vez de ficar
-       vermelho sem ouvir. */
-    if(window.AndroidSpeech && AndroidSpeech.isAvailable && AndroidSpeech.isAvailable()){
-      if(t.micHealth) clearTimeout(t.micHealth);
-      t.micHealth=setTimeout(function(){
-        if(S.turn!==t || t.delivered || t.micAlive || t.lastPartial || S.micStoppedByUser) return;
-        diagLog('microfone sem sinal de vida em 3s — reabrindo');
-        if((S.micHealthRestarts||0)<3){ S.micHealthRestarts=(S.micHealthRestarts||0)+1; restartListen(250,{free:true}); }
-        else { $('stageStatus').textContent='Microfone não respondeu — toca no microfone ou digite abaixo.'; $('micBtn').classList.remove('listening'); S.listenActive=false; }
-      },3000);
-    }
-  };
-  /* Folga apos parar barge/ambiente: reconhecedor Android e assincrono;
-     abrir no mesmo instante gerava busy/sessao morta. */
-  if(hadCompetingMic) setTimeout(startRecognitionNow,400); else startRecognitionNow();
 }
 window.__onNativeSpeechPartial = function(txt){
-  if(typeof Barge!=='undefined' && Barge.active && Barge.route==='native'){ bargeHeard(String(txt||'').trim(), false); return; }
   if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientNativePartial(txt); return; }
   /* v1.4: a transcrição parcial aparece na tela E fica guardada no turno
      (t.lastPartial). Antes ela só aparecia na tela e nunca era conferida —
@@ -2253,7 +1844,6 @@ window.__onNativeSpeechPartial = function(txt){
   handlePartial(t, txt); /* v2.1 corrigida: eco filtrado, teto de 3,5 s, confirmação rápida */
 };
 window.__onNativeSpeechResult = function(txt, alts){
-  if(typeof Barge!=='undefined' && Barge.active && Barge.route==='native'){ bargeHeard(String(txt||'').trim(), true); return; }
   if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientNativeResult(txt); return; }
   if(S.micTest){ micTestHeard(txt, true); return; }
   diagSet('heard', (txt||'') + (alts ? '  (outras: '+alts+')' : ''));
@@ -2267,17 +1857,15 @@ window.__onNativeSpeechResult = function(txt, alts){
    "Processando..." para sempre. Agora, se o turno tem uma parcial e
    ela ainda não foi entregue, ela é julgada na hora como resposta
    (mesma conferência tolerante da v1.2). Retorna true quando julgou. */
-function meaningfulPartial(t){ var p=((t&&t.lastPartial)||'').trim(); if(p.length<2 || isEchoText(p,t)) return ''; p=stripEchoPrefix(p).trim(); if(p.length<2 || isEchoText(p,t)) return ''; return p; }
 function judgePartialOrNotUnderstood(t){
   if(!t || t.delivered || S.turn!==t) return false;
-  var p=meaningfulPartial(t);
+  var p=(t.lastPartial||'').trim();
   if(!p) return false;
   diagLog('resultado final não chegou — julgando a parcial: "'+p+'"');
   handleHeard(p, '', 'parcial');
   return true;
 }
 window.__onNativeSpeechEnd = function(){
-  if(typeof Barge!=='undefined' && Barge.active && Barge.route==='native'){ if(Barge.partial) bargeHeard(Barge.partial,true); return; }
   if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientNativeEnd(); return; }
   var t=S.turn; if(!t || t.delivered) return;
   if(!t.lastPartial){
@@ -2321,8 +1909,6 @@ window.__onNativeSpeechEnd = function(){
 /* v1.2 — sinais do reconhecedor nativo para o diagnóstico: pronto para
    ouvir, começou a ouvir a voz, e o nível do som (RMS) chegando. */
 window.__onNativeSpeechState = function(st){
-  if(S.turn && !(typeof Barge!=='undefined' && Barge.active)) S.turn.micAlive=true;
-  if(typeof Barge!=='undefined' && Barge.active && Barge.route==='native') return;
   if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ if(st==='began') ambientSetUI('hearing','Estou te ouvindo... pode falar!'); return; }
   if(st==='ready'){ diagSet('state', 'reconhecedor pronto'); diagLog('reconhecedor pronto'); }
   else if(st==='began'){
@@ -2336,8 +1922,6 @@ window.__onNativeSpeechState = function(st){
   }
 };
 window.__onNativeSpeechRms = function(rms){
-  if(S.turn && !(typeof Barge!=='undefined' && Barge.active)) S.turn.micAlive=true;
-  if(typeof Barge!=='undefined' && Barge.active && Barge.route==='native'){ var br=parseFloat(rms)||0; Barge.lastRms=br; if(br>Barge.maxRms) Barge.maxRms=br; return; }
   if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native') return;
   var r=parseFloat(rms)||0;
   var lvl = r<=-20 ? 0 : (r>=-5 ? 1 : 0.5);
@@ -2348,14 +1932,13 @@ window.__onNativeSpeechRms = function(rms){
   if(t && !t.delivered && r>-12){ t.spoke=true; armWatchdog(t); }
 };
 window.__onNativeSpeechError = function(reason){
-  if(typeof Barge!=='undefined' && Barge.active && Barge.route==='native'){ if(Barge.partial && bargeShouldTrigger(Barge.partial)!==null){ bargeTrigger(bargeShouldTrigger(Barge.partial)); } else bargeError(reason||'error'); return; }
   if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientNativeError(reason||'error'); return; }
   if(S.micTest){ micTestError(reason||'error'); return; }
   diagSet('error', (reason||'error')+' — '+(ERR_PT[reason]||ERR_PT.error));
   diagLog('erro do reconhecedor: '+(reason||'error'));
   handleSpeechError(reason||'error');
 };
-window.__onMicPermissionDenied = function(){ if(typeof Barge!=='undefined' && Barge.active && Barge.route==='native'){ Barge.disabled=true; bargeStop(true); return; } if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientPermissionDenied(); return; } if(S.turn) stopMic(); $('stageStatus').textContent='Microfone bloqueado — permita o microfone ou digite sua resposta abaixo.'; };
+window.__onMicPermissionDenied = function(){ if(typeof Ambient!=='undefined' && Ambient.active && Ambient.route==='native'){ ambientPermissionDenied(); return; } $('stageStatus').textContent='Microfone bloqueado — digite sua resposta abaixo.'; };
 
 function similar(a,b){
   a=norm(a); b=norm(b);
@@ -2393,12 +1976,12 @@ function handleHeard(text, alts, source){
     }
   }
   if(!heard){
-    /* Resultado vazio mas parcial na tela: julga a parcial, nunca descarta. */
-    if(t && judgePartialOrNotUnderstood(t)) return;
+    /* Resultado vazio: trata como "não entendi", com o turno atual. */
     if(t){ handleSpeechError('nomatch'); }
     return;
   }
-  if(isEchoText(heard, t) || isEchoText(stripEchoPrefix(heard), t)){
+  heard=stripEchoPrefix(heard);
+  if(isEchoText(heard, t)){
     /* Resultado final era a própria voz dela: descarta, não marca
        erro, não corrige, não avança — reabre e continua esperando. */
     if(t) t.echoSeen=true;
@@ -2409,7 +1992,6 @@ function handleHeard(text, alts, source){
     restartListen(600, {free:true});
     return;
   }
-  heard=stripEchoPrefix(heard);
   if(t) t.delivered=true;
   stopMic();
   $('stageLive').textContent='🗣️ "'+heard+'"';
@@ -2457,14 +2039,7 @@ function handleSpeechError(reason){
   if(!S.waiting || !S.mode) return;
   var t=S.turn;
   if(t && t.delivered) return;
-  if(t && meaningfulPartial(t)){ diagLog('erro '+reason+' com parcial na tela — julgando a parcial em vez de descartar'); judgePartialOrNotUnderstood(t); return; }
   var spoke = !!(t && t.spoke);
-  if(reason==='busy'){
-    diagLog('reconhecedor ocupado (troca barge/turno) — reabrindo');
-    if((S.micHealthRestarts||0)<3){ S.micHealthRestarts=(S.micHealthRestarts||0)+1; restartListen(700,{free:true}); }
-    else silentReopenOrGiveUp();
-    return;
-  }
   /* v1.3 — sem stopMic() aqui em cima: quem vai reabrir (silentReopen)
      passa por restartListen -> stopMic({keepVisual:true}) e o botão fica
      vermelho/pulsando sem piscar; quem vai desistir (network, permissão,
@@ -2503,7 +2078,6 @@ function handleSpeechError(reason){
     stopMic();
     $('stageStatus').textContent='Microfone sem permissão — digite sua resposta abaixo.';
     diagSet('state', 'sem permissão');
-    speakParts([['Microfone sem permissão. Digite sua resposta abaixo.','pt-BR']]);
     showBigErr(window.AndroidSpeech ? 'O microfone está sem permissão. Libere em Ajustes do telefone > Apps > Bara > Permissões > Microfone — ou digite sua resposta abaixo.' : 'O microfone está bloqueado neste navegador. Toque no cadeado 🔒 ao lado do endereço > Permissões > Microfone > Permitir, depois toca no microfone de novo. Se abriu dentro de outro aplicativo, abra este site no Chrome. Ou digite sua resposta abaixo.');
     return;
   }
@@ -2572,7 +2146,6 @@ function notUnderstood(){
 }
 /* Esgotaram as tentativas de ouvir: a Bara avisa e deixa a digitação. */
 function listenGiveUp(){
-  if(S.turn && meaningfulPartial(S.turn)){ judgePartialOrNotUnderstood(S.turn); return; }
   /* v1.4 — captura o estado do turno ANTES de parar o microfone: a
      mensagem de desistência NUNCA mais diz "não chegou nenhum som"
      quando o som chegou (nível alto / "começou a ouvir sua voz" /
@@ -2745,18 +2318,13 @@ function restartListen(delayMs, opts){
 }
 /* Bara fala algo sem esperar resposta (aviso) e depois reabre o microfone. */
 function sayAndWait(parts, reopen){
-  recordBaraSpeech(parts.map(function(p){ return p[0]; }).join(' '), false);
+  S.lastBaraSpeech = parts.map(function(p){ return p[0]; }).join(' ');
+  S.lastBaraSpeechNorm = norm(S.lastBaraSpeech);
   return speakParts(parts).then(function(){
     if(reopen && S.waiting && !S.micStoppedByUser){ setTimeout(openMic, 300); }
   });
 }
 function answerHeard(text, spoken){
-  text=fixBaraHeard(text);
-  if(spoken && typeof isEchoText==='function' && isEchoText(text,S.turn)){
-    diagLog('eco descartado antes de julgar/comando: "'+text+'"');
-    $('stageLive').textContent=''; $('stageStatus').textContent='Sua vez — estou te ouvindo';
-    restartListen(600,{free:true}); return;
-  }
   /* v1.7 — chegou uma resposta: invalida o temporizador de 500 ms de
      abrir o microfone que ainda possa estar pendente da pergunta atual
      (ex.: o usuário digitou enquanto a Bara ainda falava a pergunta).
@@ -2777,15 +2345,6 @@ function answerHeard(text, spoken){
     if(isHoraPergunta(norm(text))){
       stopMic();
       sayAndWait([[horaCertaTexto()+' Vamos continuar — responde a pergunta, tá?','pt-BR']], true);
-      return;
-    }
-    var ptCmd=ptVoiceCommand(text);
-    if(ptCmd){
-      stopMic(); S.onHeard=null;
-      if(ptCmd==='skip') $('skipBtn').click();
-      else if(ptCmd==='replay') $('replayBtn').click();
-      else if(ptCmd==='exit') $('stageExit').click();
-      else sayAndWait([['Pode responder falando, pedir para repetir, falar pular ou sair. Vamos continuar — responde a pergunta, tá?','pt-BR']], true);
       return;
     }
   }
@@ -2954,7 +2513,7 @@ function askTurn(v){
     bubble('Como se diz <b>"'+v[1]+'"</b> em '+L.name+'?', 'Responda em '+L.name+'. Ex.: "'+v[0]+'"');
     speakThenListen(
       [['Como se diz','pt-BR'],[v[1],'pt-BR'],['em '+L.name+'?','pt-BR']],
-      [L.rec,'pt-BR'], [v[0]],
+      L.rec, [v[0]],
       function(heard){ checkAsk(heard, v, v[0], [v[0]], 'say'); });
   }
 }
@@ -2979,7 +2538,7 @@ function checkAsk(heard, v, correct, accepted, dir){
       ? '"'+v[0]+'" significa "'+v[1]+'".'
       : '"'+v[1]+'" em '+LANGS[S.lang].name+' é "'+v[0]+'".';
     var scold='';
-    if(S.user && S.user.filter===true){
+    if(S.user.filter){
       scold = S.streak>=2
         ? (S.user.gender==='female' ? SWEAR2[1] : SWEAR2[0])
         : SWEAR1[Math.floor(Math.random()*SWEAR1.length)];
@@ -2994,7 +2553,7 @@ function checkAsk(heard, v, correct, accepted, dir){
 function chatTurn(c){
   var L=LANGS[S.lang];
   bubble(c[0], 'Dica em português: '+c[2]);
-  speakThenListen([[c[0], L.tts]], [L.rec,'pt-BR'], c[1],
+  speakThenListen([[c[0], L.tts]], L.rec, c[1],
     function(heard){ checkChat(heard, c); });
 }
 function checkChat(heard, c){
@@ -3012,7 +2571,7 @@ function checkChat(heard, c){
   } else {
     S.err++; S.streak++;
     var scold='';
-    if(S.user && S.user.filter===true){
+    if(S.user.filter){
       scold = S.streak>=2 ? (S.user.gender==='female' ? SWEAR2[1] : SWEAR2[0]) : SWEAR1[Math.floor(Math.random()*SWEAR1.length)];
     }
     var msg=(scold? scold : 'Quase! ') + 'Você pode dizer: "'+c[2]+'". Vamos para a próxima!';
@@ -3025,7 +2584,7 @@ function checkChat(heard, c){
 function trapTurn(t){
   var L=LANGS[S.lang];
   bubble('Repita: <b>"'+t[0]+'"</b>', 'Cuidado: não diga "'+t[1]+'"!');
-  speakThenListen([[t[0], L.tts],['Repita depois de mim.','pt-BR']], [L.rec,'pt-BR'], [t[0]],
+  speakThenListen([[t[0], L.tts],['Repita depois de mim.','pt-BR']], L.rec, [t[0]],
     function(heard){ checkTrap(heard, t); });
 }
 function checkTrap(heard, t){
@@ -3047,7 +2606,7 @@ function checkTrap(heard, t){
   } else {
     S.err++; S.streak++;
     var scold='';
-    if(S.user && S.user.filter===true){
+    if(S.user.filter){
       scold = S.streak>=2 ? (S.user.gender==='female' ? SWEAR2[1] : SWEAR2[0]) : SWEAR1[Math.floor(Math.random()*SWEAR1.length)];
     }
     var msg=(scold? scold : 'Ops! ') + t[2] + ' O certo é "'+t[0]+'". Repete comigo na próxima!';
@@ -3068,7 +2627,7 @@ function checkTrap(heard, t){
    continuar — é só falar de novo. Na TV / Fire Stick sem microfone, a
    conversa é digitada (o palco já cai para digitação sozinho). */
 var BARA_API = 'https://bara-server-production-29e04c98.up.railway.app';
-var FREE_AI_TIMEOUT_MS = 6500; /* v2.1 corrigida: 10 s por tentativa (era 15 s) — o servidor já limita a cadeia de modelos a ~10 s no total; esperar 15 s só alongava o "Pensando...". Com 1 retry depois de 1 s, a resposta guiada chega em no máximo ~21 s em vez de ~33 s */
+var FREE_AI_TIMEOUT_MS = 8000; /* v2.1 corrigida: 10 s por tentativa (era 15 s) — o servidor já limita a cadeia de modelos a ~10 s no total; esperar 15 s só alongava o "Pensando...". Com 1 retry depois de 1 s, a resposta guiada chega em no máximo ~21 s em vez de ~33 s */
 /* v1.9 corrigida — o motivo "network" mentia: dizia "Sem internet" mesmo
    com o telefone online (a falha era na chamada ao servidor, não na
    internet do telefone — o Alex mandou a captura). Agora distingue:
@@ -3106,7 +2665,7 @@ function askBaraAIOnce(message, spokenLang){
     /* v1.7 — o histórico vai SEM a mensagem atual: ela já vai no campo
        "message" do pedido — mandar as duas seria repetir a fala do
        usuário duas vezes para a IA. */
-    var payload={message:message, lang:S.lang, nivel:currentLevel(), nivelMatematica:mathLevel(), spokenLang:spokenLang||null, history:(S.freeHistory||[]).slice(0,-1).slice(-12), userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:!!(S.user&&S.user.filter===true), gender:(S.user&&S.user.gender)||null, rate:S.voiceRate||null};
+    var payload={message:message, lang:S.lang, nivel:currentLevel(), nivelMatematica:mathLevel(), spokenLang:spokenLang||null, history:(S.freeHistory||[]).slice(0,-1).slice(-4), userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:!!(S.user&&S.user.filter), gender:(S.user&&S.user.gender)||null, rate:S.voiceRate||null};
     try{
       fetch(BARA_API+'/api/chat',{method:'POST',headers:baraAuthHeaders(),body:JSON.stringify(payload)})
       .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }).catch(function(){ return {status:r.status, j:null}; }); })
@@ -3170,7 +2729,7 @@ var LESSON_HINTS = {
   it:['ciao','stai','nome','grazie','buongiorno','buonasera','arrivederci','racconta','barzelletta','piace','fai','insegna','dire','favore','molto','oggi','ieri','domani','famiglia','amico','scuola','lavoro','mangiare','bere','dormire','cane','voglio','puoi']
 };
 function detectSpokenLang(text){
-  var t=' '+norm(fixBaraHeard(text||''))+' ';
+  var t=' '+norm(text||'')+' ';
   var pt=0, ls=0, i;
   for(i=0;i<PT_HINTS.length;i++){ if(t.indexOf(' '+PT_HINTS[i]+' ')>=0) pt++; }
   var lh=LESSON_HINTS[S.lang]||[];
@@ -3190,11 +2749,8 @@ var FREE_JOKES = {
 /* Modo guiado local: responde sem IA, sem ficar muda. */
 function freeGuidedReply(text){
   var L=LANGS[S.lang];
-  var t=norm(fixBaraHeard(text||''));
+  var t=norm(text||'');
   var name=(S.user&&S.user.name||'').split(' ')[0];
-  if(/\b(voce esta me ouvindo|ta me ouvindo|esta me ouvindo|consegue me ouvir|voce me ouve|me ouvindo bem)\b/.test(t)){
-    return {lang:'Yes, I can hear you very well!', pt:'Estou te ouvindo bem sim'+(name?', '+name:'')+'! Pode falar comigo.', correction:null};
-  }
   if(/\b(oi|ola|hello|hola|bonjour|ciao|bom dia|boa tarde|boa noite|hey|hi)\b/.test(t)){
     return {lang:'Hello! How are you?', pt:'Olá'+(name?', '+name:'')+'! Tudo bem? Me conta alguma coisa em '+L.name+' ou pergunta como se diz alguma palavra.', correction:null};
   }
@@ -3237,17 +2793,15 @@ function freeGuidedReply(text){
   if(/\b(nao entendi|repete|repita|repeat|repite|repetez|ripeti)\b/.test(t)){
     if(S.lastFreeReply) return {lang:S.lastFreeReply, pt:'De novo: "'+S.lastFreeReply+'"', correction:null};
   }
-  var DIC={en:{vaca:'cow',boi:'ox',cavalo:'horse',porco:'pig',galinha:'chicken',pato:'duck',ovelha:'sheep',cabra:'goat',peixe:'fish',passaro:'bird',cachorro:'dog',gato:'cat',casa:'house',carro:'car',agua:'water',comida:'food',amor:'love',obrigado:'thank you',ola:'hello',tchau:'goodbye',bom:'good',ruim:'bad',grande:'big',pequeno:'small',feliz:'happy',triste:'sad'},es:{vaca:'vaca',cachorro:'perro',gato:'gato',casa:'casa',carro:'coche',agua:'agua',obrigado:'gracias',ola:'hola'},fr:{vaca:'vache',cachorro:'chien',gato:'chat',casa:'maison',carro:'voiture',agua:'eau',obrigado:'merci',ola:'bonjour'},it:{vaca:'mucca',cachorro:'cane',gato:'gatto',casa:'casa',carro:'macchina',agua:'acqua',obrigado:'grazie',ola:'ciao'}};
-  function dicLookup(q){ q=(q||'').replace(/\b(em|no|na|in|ingles|english|espanhol|frances|italiano|portugues)\b/g,' ').trim(); var w=findVocabWord(q); if(w) return {word:w.word,pt:w.pt,asked:q}; var d=(DIC[S.lang]||{})[q]||(DIC[S.lang]||{})[q.split(' ')[0]]; if(d) return {word:d,pt:q,asked:q}; return null; }
   var m=t.match(/como (?:se )?diz (.+)/) || t.match(/como fala (.+)/) || t.match(/how do you say (.+?) in/) || t.match(/how do you say (.+)/);
   if(m){
-    var w=dicLookup(m[1]);
-    if(w) return {lang:w.word, pt:'"'+w.asked+'" em '+L.name+' é "'+w.word+'".', correction:w.word};
+    var w=findVocabWord(m[1]);
+    if(w) return {lang:w.word, pt:'"'+m[1].trim()+'" em '+L.name+' é "'+w.word+'".', correction:w.word};
   }
-  var m2=t.match(/o que significa (.+)/) || t.match(/what does (.+?) mean/) || t.match(/que significa (.+)/) || t.match(/significa (.+)/);
+  var m2=t.match(/o que significa (.+)/) || t.match(/what does (.+?) mean/) || t.match(/que significa (.+)/);
   if(m2){
-    var w2=dicLookup(m2[1]);
-    if(w2) return {lang:w2.word+'! In '+L.name+', "'+w2.asked+'" is "'+w2.word+'".', pt:'"'+w2.asked+'" em '+L.name+' é "'+w2.word+'". Repete comigo: '+w2.word+'!', correction:w2.word};
+    var w2=findVocabWord(m2[1]);
+    if(w2) return {lang:w2.word+' means '+w2.pt+'.', pt:'"'+w2.word+'" significa "'+w2.pt+'".', correction:null};
   }
   if(/\b(cansado|cansada|sono|dormir mal|exausto)\b/.test(t)) return {lang:"Oh no, rest a little, okay? Tell me about your day.", pt:'Ai, descansa um pouquinho, tá? Me conta como foi seu dia, estou te ouvindo.', correction:null};
   if(/\b(triste|chateado|chateada|mal hoje|nao estou bem)\b/.test(t)) return {lang:"I'm here with you. Tell me what happened.", pt:'Estou aqui com você. Me conta o que aconteceu, sem pressa.', correction:null};
@@ -3296,7 +2850,7 @@ function freeGuidedReply(text){
    "quero estudar matemática", "me ensina inglês" — a Bara confirma
    falando e já inicia o estudo, sem a pessoa tocar em nada. */
 function detectStudyIntent(text){
-  var t=' '+norm(fixBaraHeard(text||''))+' ';
+  var t=' '+norm(text||'')+' ';
   if(/\b(nao quero|nao vou|agora nao)\b/.test(t)) return null;
   var wants=/\b(monta|montar|cria|criar|prepara|preparar|quero|queria|vamos|bora|comeca|comecar|inicia|iniciar|abre|abrir|estudar|estudo|estudos|aula|treinar|treino|aprender|ensina|ensinar|study|learn|practice|lesson|quiero|estudiar|aprender|je veux|voglio|studiare)\b/.test(t);
   if(!wants) return null;
@@ -3309,7 +2863,6 @@ function detectStudyIntent(text){
   return null;
 }
 function startStudyFromVoice(intent, heard){
-  if(heard && typeof isSubstantialEcho==='function' && isSubstantialEcho(heard)){ diagLog('eco descartado, nao inicia estudo: "'+heard+'"'); if(typeof ambientRestart==='function') ambientRestart(700); return; }
   var name=(S.user&&S.user.name||'').split(' ')[0];
   S.freeSeq=(S.freeSeq||0)+1; /* cancela resposta de IA pendente */
   if(intent.kind==='math'){
@@ -3336,9 +2889,8 @@ function startStudyFromVoice(intent, heard){
 }
 
 function freeHeard(text, spoken){
-  var heard=fixBaraHeard(text||'');
+  var heard=(text||'').trim();
   if(!heard || !S.waiting || S.mode!=='free') return;
-  if(spoken!==false && isEchoText(heard,S.turn)){ diagLog('eco descartado na conversa: "'+heard+'"'); $('stageLive').textContent=''; freeListen(); return; }
   clearBigErr(); /* v1.8: erro da IA da troca anterior não fica na tela */
   /* v1.9 — detecta o idioma falado (português ou o da lição): vai no
      pedido à IA para ela responder no idioma certo. */
@@ -3360,7 +2912,7 @@ function freeHeard(text, spoken){
   var mySeq=++S.freeSeq;
   S.ok++; S.xpRound+=5; addXp(5); updateScore();
   S.freeHistory.push({role:'user', text:heard});
-  if(S.freeHistory.length>12) S.freeHistory=S.freeHistory.slice(-12);
+  if(S.freeHistory.length>8) S.freeHistory=S.freeHistory.slice(-8);
   $('stageLive').textContent='🗣️ "'+heard+'"';
   $('stageStatus').textContent='💭 Pensando...';
   bubble('Você disse: <b>"'+esc(heard)+'"</b>', 'A Bara está pensando na resposta...');
@@ -3370,12 +2922,12 @@ function freeHeard(text, spoken){
     if(!S.waiting || S.mode!=='free' || S.freeSeq!==mySeq) return;
     var r, usedAI=false;
     if(ai && ai.ok){ r={lang:ai.reply_lang, pt:ai.reply_pt, correction:ai.correction}; usedAI=true; clearBigErr(); }
-    else { r=freeGuidedReply(heard); diagLog('IA falhou ('+((ai&&ai.reason)||'?')+') — respondendo guiado ao que ouvi: "'+heard+'"'); $('stageStatus').textContent='Ouvi você — respondendo...'; }
+    else { r=freeGuidedReply(heard); showBigErr(aiFailText(ai && ai.reason)); }
     var hint=(r.correction? '✅ Correção: "'+esc(r.correction)+'" — ':'') + esc(r.pt);
     bubble('<b>'+esc(r.lang)+'</b>', hint);
     S.lastFreeReply=r.lang;
     S.freeHistory.push({role:'bara', text:r.lang+' — '+r.pt});
-    if(S.freeHistory.length>12) S.freeHistory=S.freeHistory.slice(-12);
+    if(S.freeHistory.length>8) S.freeHistory=S.freeHistory.slice(-8);
     diagLog(usedAI?'resposta da IA (Gemini)':'resposta guiada (sem IA)');
     var parts=[];
     if(spokenLang==='pt'){
@@ -3402,10 +2954,11 @@ function freeListen(){
      Antes era só o idioma da lição: falar português virava lixo
      transcrito em inglês e a Bara "não entendia" nada do que ele
      falava em português. No web (um só idioma) vale o principal. */
-  speakThenListen([], ['pt-BR'], [], freeHeard); /* conversa: pt-BR principal e único, sem troca para inglês */
+  speakThenListen([], ['pt-BR', L.rec], [], freeHeard);
   /* eco: a referência é a última resposta da Bara (e não a pergunta
      vazia), para a própria voz dela não ser confundida com resposta. */
-  if(S.lastFreeReply) recordBaraSpeech(S.lastFreeReply,false);
+  S.lastBaraSpeech=S.lastFreeReply||'';
+  S.lastBaraSpeechNorm=norm(S.lastFreeReply||'');
   $('stageHint').textContent='Fale qualquer coisa — ou peça: "monta um estudo de inglês básico" / "quero estudar matemática no nível médio" / "muda para o nível médio". Cada troca vale +5 XP.';
 }
 /* v2.1 corrigida — aquece o servidor enquanto a saudação é falada:
@@ -4366,7 +3919,7 @@ function mathCheckTrain(heard, q){
        diz que errou, fala a resposta certa e explica rapidinho onde
        errou — e mostra o certo na tela. Não só escreve. */
     var scold='';
-    if(S.user && S.user.filter===true){
+    if(S.user.filter){
       scold = S.streak>=2
         ? (S.user.gender==='female' ? SWEAR2[1] : SWEAR2[0])
         : SWEAR1[Math.floor(Math.random()*SWEAR1.length)];
@@ -4441,7 +3994,6 @@ $('stageExit').onclick=function(){ if(S.mode==='math'){ stopMic(); stopBaraSpeec
 $('skipBtn').onclick=function(){ if(!S.mode) return; stopMic(); if(S.mode==='free'){ freeStarter(); return; } if(S.mode==='math'){ if(S.mathSub==='train'){ if(S.idx>=S.items.length){ mathStartTrain(S.mathTopic); return; } S.idx++; mathTrainTurn(); return; } if(S.mathSub==='lesson'){ mathStartTrain(S.mathTopic); return; } if(S.mathSub==='solve'){ mathListenAgain(); return; } return; } S.idx++; nextTurn(); };
 $('replayBtn').onclick=function(){ if(!S.mode) return; stopMic(); if(S.mode==='free'){ if(S.lastFreeReply){ var r=S.lastFreeReply; speakParts([[r, LANGS[S.lang].tts]]).then(function(){ freeListen(); }); } else { freeListen(); } return; } if(S.mode==='math'){ if(S.mathSub==='train' && S.items[S.idx]){ var q=S.items[S.idx]; speakThenListen([[q.q,'pt-BR']], ['pt-BR'], [mathAnswerText(q), mathAnswerSpeech(q)], function(heard){ mathCheckTrain(heard, q); }); return; } if(S.mathSub==='lesson' && S.mathTopic){ stopBaraSpeech(); mathSpeakLesson(S.mathTopic); return; } if(S.mathSub==='solve' && S.mathLastResult){ speakParts([[S.mathLastResult.resultSpeech||S.mathLastResult.result,'pt-BR']]).then(function(){ mathListenAgain(); }); return; } return; } var i=S.idx; if(i<S.items.length){ S.idx=i; var it=S.items[i]; if(it.kind==='ask') askTurn(it.v); else if(it.kind==='chat') chatTurn(it.c); else trapTurn(it.t); } };
 $('micBtn').onclick=function(){
-  if(interromperBaraEOuvir()) return;
   if(!S.waiting && typeof Ambient!=='undefined' && !(S.mode==='math' && S.mathSub==='lesson')){
     if(!Ambient.enabled || Ambient.paused || Ambient.permissionDenied) ambientEnable(); else ambientPause();
     return;
@@ -4449,7 +4001,6 @@ $('micBtn').onclick=function(){
   if(!S.mode) return; if(S.mode==='math' && S.mathSub==='lesson') return; if(S.micTest) return; /* teste de microfone em andamento */ if(S.webRecorder && S.webRecorder.state==='recording'){ try{S.webRecorder.stop();}catch(e){} } else if(S.listenActive){ S.micStoppedByUser=true; stopMic({user:true}); } else if(S.waiting){ S.micStoppedByUser=false; S.listenRestarts=0; openMic(); } };
 $('ansSend').onclick=function(){
   var t=$('ansInput').value.trim(); if(!t || !S.mode || !S.waiting) return;
-  if(baraFalando()) stopBaraSpeech();
   stopMic(); answerHeard(t, false);
 };
 $('ansInput').addEventListener('keydown', function(e){ if(e.key==='Enter'){ $('ansSend').click(); } });
@@ -4601,7 +4152,7 @@ function renderMore(){
   $('accountInfo').textContent='Conta: '+S.user.name+' ('+S.user.email+') · '+(S.user.gender==='female'?'Menina':'Menino')+' · '+(S.user.xp||0)+' XP · Nível '+levelOf(S.user.xp||0);
 }
 $('filterSwitch').onclick=function(){
-  S.user.filter=!(S.user.filter===true); saveUser(); if(typeof baraSyncProgress==='function') baraSyncProgress();
+  S.user.filter=!S.user.filter; saveUser();
   $('filterSwitch').classList.toggle('on', !!S.user.filter);
 };
 document.querySelectorAll('[data-rate]').forEach(function(b){
@@ -4722,7 +4273,6 @@ function ambientNoteModeStart(){
   ambientStopRecognition(true);
 }
 function ambientStopRecognition(releaseStream){
-  var wasNative=(Ambient.route==='native');
   Ambient.seq++;
   Ambient.active=false; Ambient.route=''; Ambient.partial='';
   if(Ambient.partialTimer){ clearTimeout(Ambient.partialTimer); Ambient.partialTimer=null; }
@@ -4730,8 +4280,7 @@ function ambientStopRecognition(releaseStream){
   if(Ambient.restartTimer){ clearTimeout(Ambient.restartTimer); Ambient.restartTimer=null; }
   if(Ambient.watchdogTimer){ clearTimeout(Ambient.watchdogTimer); Ambient.watchdogTimer=null; }
   if(Ambient.vadTimer){ clearInterval(Ambient.vadTimer); Ambient.vadTimer=null; }
-  /* v4.0 fix: ambiente nao rouba/mata microfone do turno nem do barge-in */
-  if(wasNative && !(S.turn && S.listenActive) && !(typeof Barge!=='undefined' && Barge.active && Barge.route==='native')){ try{ if(window.AndroidSpeech && AndroidSpeech.stopListening) AndroidSpeech.stopListening(); }catch(e){} }
+  try{ if(window.AndroidSpeech && AndroidSpeech.stopListening) AndroidSpeech.stopListening(); }catch(e){}
   try{ if(Ambient.sr) Ambient.sr.stop(); }catch(e){}
   Ambient.sr=null;
   if(Ambient.recorder){
@@ -4754,7 +4303,6 @@ function ambientRestart(delay){
   }, delay==null?600:delay);
 }
 function ambientStart(){
-  if(typeof Barge!=='undefined' && Barge.active && typeof bargeStop==='function') bargeStop(true);
   if(!ambientCanListen() || Ambient.active) return;
   Ambient.active=true; Ambient.partial='';
   var seq=++Ambient.seq;
@@ -4768,7 +4316,7 @@ function ambientStart(){
     Ambient.route='native';
     try{
       if(AndroidSpeech.setFastAnswer) AndroidSpeech.setFastAnswer(false);
-      AndroidSpeech.startListeningMode('pt-BR', Ambient.nativeOffline);
+      AndroidSpeech.startListeningMode('pt-BR,'+LANGS[S.lang].rec, Ambient.nativeOffline);
       return;
     }catch(e){ Ambient.route=''; }
   }
@@ -4806,13 +4354,12 @@ function ambientPermissionDenied(){
 /* ----- APK: reconhecedor nativo ----- */
 function ambientNativePartial(txt){
   txt=String(txt||'').trim(); if(!txt) return;
-  if(ambientEcho(txt)){ Ambient.partial=''; if(Ambient.partialTimer){clearTimeout(Ambient.partialTimer);Ambient.partialTimer=null;} ambientSetUI('listening','Estou te ouvindo — pode falar!'); return; }
   Ambient.partial=txt; Ambient.failures=0;
   ambientSetUI('hearing','Você está dizendo: “'+txt+'”');
   if(Ambient.partialTimer) clearTimeout(Ambient.partialTimer);
   Ambient.partialTimer=setTimeout(function(){
     if(Ambient.active && Ambient.route==='native' && Ambient.partial) ambientDeliver(Ambient.partial);
-  }, (Ambient.partial.trim().split(/\s+/).filter(Boolean).length<=2?1000:1700));
+  }, (Ambient.partial.trim().split(/\s+/).filter(Boolean).length<=2?1400:2800));
 }
 function ambientNativeResult(txt){
   txt=String(txt||'').trim() || Ambient.partial;
@@ -4954,7 +4501,6 @@ function ambientStartSR(seq){
     var txt='';
     for(var i=ev.resultIndex;i<ev.results.length;i++) txt+=ev.results[i][0].transcript;
     txt=txt.trim();
-    if(txt && ambientEcho(txt)){ Ambient.partial=''; ambientSetUI('listening','Estou te ouvindo — pode falar!'); return; }
     if(txt){ Ambient.partial=txt; ambientSetUI('hearing','Você está dizendo: “'+txt+'”'); }
     var last=ev.results[ev.results.length-1];
     if(last && last.isFinal && txt) ambientDeliver(txt);
@@ -4978,12 +4524,15 @@ function ambientStartSR(seq){
 }
 /* ----- Entender e responder ----- */
 function ambientEcho(text){
-  return !!(typeof isSubstantialEcho==='function' && isSubstantialEcho(text));
+  if(!Ambient.lastReply || Date.now()-Ambient.lastReplyAt>4500) return false;
+  var a=norm(text), b=norm(Ambient.lastReply);
+  if(!a || !b) return false;
+  return a===b || (a.length>12 && b.indexOf(a)>=0) || (b.length>12 && a.indexOf(b)>=0);
 }
 function ambientDeliver(text){
-  text=fixBaraHeard(String(text||'').trim());
+  text=String(text||'').trim();
   if(!text || Ambient.busy){ if(!Ambient.busy) ambientRestart(400); return; }
-  if(ambientEcho(text)){ diagLog('eco ambiente descartado: "'+text+'"'); Ambient.partial=''; Ambient.heardText=''; ambientStopRecognition(false); ambientSetUI('listening','Estou te ouvindo — pode falar!'); ambientRestart(700); return; }
+  if(ambientEcho(text)){ ambientStopRecognition(false); ambientRestart(700); return; }
   Ambient.heardText=text; Ambient.failures=0; if(typeof studyReminderNote==='function') studyReminderNote();
   ambientStopRecognition(false);
   Ambient.busy=true; Ambient.busySince=Date.now();
@@ -5237,7 +4786,6 @@ function ambientHandle(text){
   studyReminderInit();
   if(btn) btn.onclick=function(){
     if(typeof warmUpBaraServer==='function') warmUpBaraServer();
-    if(interromperBaraEOuvir()) return;
     if(!Ambient.enabled || Ambient.paused || Ambient.permissionDenied) ambientEnable();
     else ambientPause();
   };
@@ -5290,7 +4838,7 @@ window.__bara = {
   aceitarOfertaNivel:aceitarOfertaNivel, bankFor:bankFor, renderNivelUI:renderNivelUI,
   norm:norm, stripArticles:stripArticles, similar:similar,
   matchesExpected:matchesExpected, hashPass:hashPass,
-  checkAsk:checkAsk, checkChat:checkChat, checkTrap:checkTrap, bubble:bubble, addXp:addXp, karaokeStart:karaokeStart,
+  checkAsk:checkAsk, checkChat:checkChat, checkTrap:checkTrap,
   newRound:newRound, levelOf:levelOf,
   openMic:openMic, stopMic:stopMic, handleHeard:handleHeard,
   handleSpeechError:handleSpeechError, startMode:startMode,
@@ -5312,7 +4860,6 @@ window.__bara = {
   askBaraAI:askBaraAI, aiFailText:aiFailText, freeGuidedReply:freeGuidedReply, freeHeard:freeHeard, /* v1.7 */
   detectSpokenLang:detectSpokenLang, /* v1.9 — teste: idioma detectado na fala da conversa livre */
   freeListen:freeListen, freeGreet:freeGreet, freeStarter:freeStarter, BARA_API:BARA_API, FREE_AI_TIMEOUT_MS:FREE_AI_TIMEOUT_MS, /* v1.7 */
-  Barge:Barge, bargeStart:bargeStart, bargeStop:bargeStop, bargeDistinct:bargeDistinct, bargeShouldTrigger:bargeShouldTrigger, bargeHeard:bargeHeard, bargeTrigger:bargeTrigger, interromperBaraEOuvir:interromperBaraEOuvir, stopBaraSpeech:stopBaraSpeech, speakParts:speakParts,
   Ambient:Ambient, ambientSync:ambientSync, ambientEnable:ambientEnable, ambientPause:ambientPause, ambientDeliver:ambientDeliver, ambientHandle:ambientHandle, ambientCanListen:ambientCanListen, ambientModeOwnsMic:ambientModeOwnsMic, ambientCurrentScreen:ambientCurrentScreen, detectStudyIntent:detectStudyIntent, startStudyFromVoice:startStudyFromVoice, show:show, /* v2.2 escuta todas paginas */
   mathSolve:mathSolve, mathGenQuestion:mathGenQuestion, mathCheckAnswer:mathCheckAnswer, mathStartTrain:mathStartTrain, mathStartSolve:mathStartSolve, mathStartLesson:mathStartLesson, mathSolveHeard:mathSolveHeard, mathCheckTrain:mathCheckTrain, mathEndTrain:mathEndTrain, getMath:getMath, getMathTopic:getMathTopic, mathShowResult:mathShowResult, renderMathHome:renderMathHome, showMathHome:showMathHome, mathSetLevel:mathSetLevel, mathWordsToDigits:mathWordsToDigits, mathParseNumber:mathParseNumber, mathFmt:mathFmt, mathNumToWords:mathNumToWords, mathAskAI:mathAskAI, MATH_LEVELS:MATH_LEVELS, MATH_TOPICS:MATH_TOPICS, MATH_LESSONS:MATH_LESSONS /* v2.0 — matemática */
 };
