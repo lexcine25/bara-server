@@ -51,11 +51,11 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 // gemini-3.8-flash. GEMINI_MODEL (variável de ambiente) entra no início
 // da cadeia, se definida — sem ela, o primeiro é o gemini-3.5-flash-lite.
 const GEMINI_MODELS = [...new Set([
-  process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
-  "gemini-3.5-flash-lite",
+  process.env.GEMINI_MODEL || "gemini-3.8-flash",
   "gemini-3.8-flash",
   "gemini-3.5-flash",
-])];
+  "gemini-3.5-flash-lite",
+])]; /* forte primeiro; lite só como reserva rápida */
 // Base do endpoint do Google. GEMINI_BASE_URL só existe para testes locais
 // (apontar para um servidor falso) — em produção usa o endpoint real.
 const GEMINI_BASE_URL = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta";
@@ -68,14 +68,14 @@ function geminiUrl(model) {
 // resposta chegar antes do limite do app. Um 404 do Google volta rápido
 // (menos de 1s), então a cadeia inteira costuma caber; só quando o Google
 // trava é que o orçamento corta as tentativas restantes (cabem 2).
-const GEMINI_ATTEMPT_TIMEOUT_MS = 4000; /* v2.5 velocidade */
-const GEMINI_TOTAL_BUDGET_MS = 8000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 3400; /* modelo forte primeiro */
+const GEMINI_TOTAL_BUDGET_MS = 6000;
 // Apaga qualquer coisa parecida com chave de API antes de registrar em log.
 function redactKey(text) {
   return String(text || "").replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave oculta]");
 }
 const CHAT_MAX_MSG = 500;
-const CHAT_MAX_HISTORY = 4; /* v2.5: menos histórico = resposta mais rápida */
+const CHAT_MAX_HISTORY = 12; /* v2.5: menos histórico = resposta mais rápida */
 // Anti-abuso simples por IP. Chat e transcrição têm limites separados:
 // a escuta em todas as páginas transcreve cada fala e depois conversa,
 // então um limite compartilhado bloquearia a Bara no meio do papo.
@@ -133,6 +133,11 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     "Público: crianças de 8 anos para cima e adultos. Linguagem gentil, clara e adequada para criança, sem infantilizar a ponto de afastar adulto. Temas do dia a dia que servem para os dois (família, comida, escola, trabalho leve, viagem, esportes, música, natureza, tecnologia simples). Nada de temas adultos (álcool, romance, negócios complexos). Elogios e correções sempre gentis.",
     ...(nivelLine ? [nivelLine] : []),
     ...(nivelMatLine ? [nivelMatLine] : []),
+    "INTELIGÊNCIA E CONTEXTO: lembre de tudo que foi dito no histórico (nome, assuntos, respostas e ERROS anteriores) e use isso — nunca pergunte de novo o que ele já contou. Entenda respostas curtas (\"sim\", \"esse\", \"o outro\"), erros de digitação e erros de transcrição de voz pelo contexto (ex.: \"chocolate\" solto pode ser a palavra que ele quer aprender; nome trocado pela transcrição não é erro dele). Se ele errar o mesmo ponto de novo, adapte: explique de outro jeito, com um exemplo do dia a dia dele, e confira com uma pergunta NOVA e diferente (nunca repita a mesma pergunta). Ensine com explicação curta + exemplo + mini-pergunta, no nível dele. Seja esperta como uma assistente pessoal: qualquer assunto (rádio, futebol, escola, trabalho, sentimentos, curiosidades, matemática, idiomas), responda direto e certo, sem enrolar.",
+    "SEQUÊNCIA E MEMÓRIA: acompanhe a ordem exata das palavras, perguntas e respostas do histórico; se ele montar frase juntando pedaços anteriores, perceba a montagem e responda sobre a sequência inteira, não só a última palavra. Se ele repetir erro, ensine o certo com exemplo novo e confira com pergunta diferente.",
+    "ESPERTA E ENGRAÇADA: pegue trocadilho, armadilha de palavra e pegadinha na hora, lembrando a SEQUÊNCIA das palavras e frases anteriores (ex.: butter + fly não vira manteiga voadora; tourist não é terrorist). Se ele tentar te enganar ou montar palavra errada juntando pedaços, perceba, fique estressada de brincadeira e responda com malcriação leve e esperta, sempre ensinando o certo logo em seguida. Resposta rápida, curta e com sacada — nunca demore, nunca seja robótica.",
+    "TRANSCRIÇÃO DE VOZ TOLERANTE: a fala pode vir transcrita errada. Seu nome é BARA; reconhecedor troca por embora, vara, barra ou bora em vocativo (ex.: 'você está me ouvindo bem embora' significa 'você está me ouvindo bem, Bara?'). Infira a intenção pelo contexto, responda à pergunta de verdade e nunca repita nem corrija a transcrição errada como se fosse erro dele. Se a frase estiver torta mas a intenção for clara, entenda e responda; só peça para repetir se for impossível entender.",
+    "PENSE ANTES DE RESPONDER: confira fato, conta e lógica em silêncio; se não tiver certeza, diga que não sabe em vez de inventar. Perceba intenção escondida, ironia e contradição com o que ele disse antes, e responda à intenção, não só às palavras.",
     "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
     falouPt
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
@@ -140,8 +145,8 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     "Se ele falar alguma coisa errada (pronúncia, gramática ou palavra trocada), corrija com gentileza e carinho, sem interromper o assunto: mostre o jeito certo rapidinho e continue a conversa. Se não errou, correction é null — não invente correção.",
     "Elogie de verdade quando ele acertar ou contar algo legal. Seja bem curta e leve: 1 a 2 frases curtas, no máximo 35 palavras no total, como uma pessoa conversando, sem texto de robô.",
     heavy
-      ? "O usuário ligou o modo pesado ('Bara sem filtro'): pode xingar de brincadeira, em português, como uma amiga brava e engraçada — sem ofensa real, sem humilhação, sempre com carinho no fim."
-      : "Não use palavrão nenhum.",
+      ? "MODO ADULTO LIGADO PELO USUÁRIO ('Bara sem filtro') — MUITO MAIS PALAVRÃO DE BRINCADEIRA: este modo manda mais que a gentileza acima. Quando ele errar, repetir o mesmo erro, fizer pegadinha/trocadilho ou te provocar, reaja como capivara estressada, brava e engraçada, soltando 2 a 4 palavrões em português na mesma resposta, bem variados e sem repetir a mesma combinação: porra, caralho, merda, cacete, desgraça, porra nenhuma, que merda é essa, puta que pariu, vai se fuder de brincadeira, filha da puta de mentirinha, caralho a quatro, merda de novo, cacete de agulha. Misture com atitude de capivara (ex.: 'Porra, de novo essa merda? Minha folha até caiu da cabeça, caralho!') e zoação carinhosa com o erro dele. Se ele acertar, pode comemorar com um palavrão alegre de vez em quando. Pode passar um pouco das 35 palavras neste modo para caber a bronca engraçada. É SÓ neste modo adulto ligado pelo usuário. Nunca ofensa real, humilhação de verdade, preconceito, ameaça nem xingamento à família dele; é bronca de amiga. Logo depois da bronca, ensine a resposta certa, explique rapidinho e termine com carinho e incentivo para ele tentar de novo."
+      : "MODO PADRÃO (crianças e adultos): palavrão nenhum, nunca, zero. No erro, só malcriação leve e engraçada, ensinando a resposta certa com incentivo.",
     "Nunca diga que você é uma IA do Google ou de outra empresa: você é a Bara, a capivara do Bara.",
     "Responda SOMENTE com um JSON válido, sem nenhum texto fora dele, neste formato exato:",
     "{\"reply_lang\": \"sua resposta em " + langName + "\", \"reply_pt\": \"sua resposta em português\", \"correction\": \"a frase certa do usuário, ou null se ele não errou nada\"}",
@@ -171,7 +176,7 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender,
   const contents = [];
   for (const h of (Array.isArray(history) ? history : []).slice(-CHAT_MAX_HISTORY)) {
     if (!h || typeof h.text !== "string") continue;
-    contents.push({ role: h.role === "bara" ? "model" : "user", parts: [{ text: h.text.slice(0, CHAT_MAX_MSG) }] });
+    contents.push({ role: h.role === "bara" ? "model" : "user", parts: [{ text: h.text.slice(0, 240) }] });
   }
   contents.push({ role: "user", parts: [{ text: message }] });
   const waitMs = timeoutMs || GEMINI_ATTEMPT_TIMEOUT_MS;
@@ -185,7 +190,7 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender,
       body: JSON.stringify({
         system_instruction: { parts: [{ text: baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nivelMatematica) }] },
         contents,
-        generationConfig: { temperature: 0.7, maxOutputTokens: 180, responseMimeType: "application/json" },
+        generationConfig: { temperature: 0.45, maxOutputTokens: 220, responseMimeType: "application/json" },
       }),
       signal: ctrl.signal,
     });
@@ -247,7 +252,7 @@ async function callGemini(args) {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const DEFAULT_PROGRESS = {
   xp: 0, coins: 0, level: null, language: "en", minutes: 0,
-  swear: true, baraPT: true,
+  swear: false, baraPT: true,
   // Perguntas da Bara já respondidas (sempre novas na rodada) e
   // frases-armadilha já praticadas, por idioma.
   askAnswered: { en: [], es: [], fr: [], it: [] },
@@ -358,7 +363,8 @@ function cleanProgress(p) {
   out.language = ["en", "es", "fr", "it"].includes(out.language) ? out.language : "en";
   out.lang = out.language;
   out.gender = validGender(out.gender);
-  out.swear = out.swear !== false;
+  out.swear = (typeof src.filter === "boolean" ? src.filter : out.swear) === true; /* sem filtro nasce DESLIGADO: so adulto liga */
+  out.filter = out.swear;
   out.baraPT = out.baraPT !== false;
   out.level = out.level || null;
   out.niveis = clampNiveis(out.niveis);
@@ -788,14 +794,14 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "3.6", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-realista-cores-1", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "sem-lag", velocidade: "resposta-rapida" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.0", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v40-ptbr-ia-forte-transcricao-1", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "resposta-rapida" });
 
     // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
     // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
     // da conta liberada. Sem conta liberada, conversa/voz/ouvir
     // param — versão antiga aberta sem conta não usa a Bara.
     if (url === "/api/chat" || url === "/api/voz" || url === "/api/ouvir") {
-      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=3.6", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=3.6" });
+      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.0", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.0" });
     }
 
     if (req.method === "GET" && url === "/api/ranking") {
@@ -963,7 +969,7 @@ async function handleApi(req, res) {
             headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
             body: JSON.stringify({
               contents: [{ role: "user", parts: [
-                { text: "Transcreva exatamente o que a pessoa falou neste áudio, no idioma original (provavelmente " + lang + ", podendo misturar português e outro idioma). Responda SOMENTE com a transcrição, sem aspas e sem comentários. Se não houver fala, responda vazio." },
+                { text: "Transcreva o que a pessoa falou neste áudio. Idioma principal: português brasileiro (pt-BR), mesmo se houver palavra em outro idioma. O nome da capivara é Bara — se ouvir nome parecido (embora, vara, barra) chamando ela, transcreva Bara. Idioma indicado: " + lang + ". Responda SOMENTE com a transcrição, sem aspas e sem comentários. Se não houver fala, responda vazio." },
                 { inlineData: { mimeType: mime, data: audio } },
               ]}],
               generationConfig: { temperature: 0, maxOutputTokens: 160 },
