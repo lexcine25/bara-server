@@ -443,22 +443,20 @@ function registrarAdmin(acao, email) {
 }
 
 
-// ---------- Voz da Muse na Bara (feminina pt-BR natural) ----------
-// Alex pediu a voz da Muse na Bara e aprovou. A voz interna da Muse
-// nao existe no servidor; usamos voz feminina neural pt-BR semelhante
-// (FranciscaNeural) via Edge TTS, com vozes femininas naturais nos
-// idiomas de estudo. Se falhar, o app cai para o TTS nativo — nunca muda.
+// ---------- Voz masculina suave na Bara (igual a aprovada no Oddi) ----------
+// Alex aprovou a voz masculina suave pt-BR gerada no servidor do Oddi
+// (2026-12-22, "A voz tá perfeita") e pediu para implantar na Bara.
+// Servidor gera MP3 neural masculino via Edge TTS; o app so toca o MP3,
+// sem voz do aparelho e sem fallback feminino.
 const EDGE_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
-/* VOZ FIXA (Alex, 2026-12-20): UMA voz feminina multilíngue para
-   TUDO — português e idiomas de estudo com a mesma voz, sem trocar
-   de pessoa no meio da conversa. */
-const VOZ_MUSE_UNICA = "pt-BR-ThalitaMultilingualNeural";
+/* VOZ MASCULINA SUAVE (Alex, 2026-12-22): portugues com AntonioNeural
+   e voz masculina natural nativa em cada idioma de estudo. */
 const VOZES_MUSE = {
-  "pt-BR": { voice: VOZ_MUSE_UNICA, lang: "pt-BR" },
-  "en-US": { voice: VOZ_MUSE_UNICA, lang: "en-US" },
-  "es-ES": { voice: VOZ_MUSE_UNICA, lang: "es-ES" },
-  "fr-FR": { voice: VOZ_MUSE_UNICA, lang: "fr-FR" },
-  "it-IT": { voice: VOZ_MUSE_UNICA, lang: "it-IT" },
+  "pt-BR": { voice: "pt-BR-AntonioNeural", lang: "pt-BR" },
+  "en-US": { voice: "en-US-AndrewNeural", lang: "en-US" },
+  "es-ES": { voice: "es-ES-AlvaroNeural", lang: "es-ES" },
+  "fr-FR": { voice: "fr-FR-HenriNeural", lang: "fr-FR" },
+  "it-IT": { voice: "it-IT-DiegoNeural", lang: "it-IT" },
 };
 const vozCache = new Map();
 const vozRate = new Map();
@@ -794,7 +792,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "muse-feminina-ptbr", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.0", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v40-ptbr-ia-forte-transcricao-1", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "uma-voz-para-tudo", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "resposta-rapida" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "masculina-suave-ptbr-antonio", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.0", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v40-ptbr-ia-forte-transcricao-1", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "masculina-suave-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "resposta-rapida" });
 
     // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
     // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
@@ -927,7 +925,7 @@ async function handleApi(req, res) {
       return send(res, 404, { error: "Rota do painel não encontrada." });
     }
 
-    // ---------- Voz da Muse (feminina pt-BR) ----------
+    // ---------- Voz masculina suave (MP3 do servidor) ----------
     if (req.method === "POST" && url === "/api/voz") {
       const ip = (req.socket && req.socket.remoteAddress) || "unknown";
       if (!vozRateOk(ip)) return send(res, 429, { error: "Muitas falas de uma vez." });
