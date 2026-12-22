@@ -1238,10 +1238,9 @@ function addXp(n){ if(!S.user) return; S.user.xp=(S.user.xp||0)+n; S.user.coins=
    ficava fora de ordem (o Alex reclamou). */
 function setSpeaking(on){ ['homeBara','stageBara'].forEach(function(id){ var el=$(id); if(el) el.classList.toggle('speaking', !!on); }); if(typeof baraTalkAnim==='function') baraTalkAnim(!!on); }
 
-/* Voz da Muse: voz feminina pt-BR natural do servidor da Bara
-   (semelhante a aprovada pelo Alex). Boca so mexe quando o audio
-   comeca de verdade; se o servidor falhar/demorar, cai para o TTS
-   nativo — a Bara nunca fica muda e o loop ouvir/responder segue. */
+/* Voz masculina suave pt-BR gerada no servidor (igual a aprovada
+   pelo Alex no Oddi). App so toca o MP3 do servidor: sem voz do
+   aparelho, sem fallback feminino. Boca so mexe com audio real. */
 var baraAudioAtual=null;
 function pararAudioMuse(){ if(baraAudioAtual){ var a=baraAudioAtual; baraAudioAtual=null; if(baraMouthAudio===a){ baraMouthAudio=null; baraMouthEnvelope=null; } try{ a.pause(); }catch(e){} } }
 var vozMuseCache={};
@@ -1309,7 +1308,7 @@ function ttsSpeak(text, lang, rate){
     var started=false;
     var speakNow=function(){
       if(started || done) return; started=true;
-      /* VOZ FIXA (Alex): so a voz da Muse do servidor, para tudo.
+      /* VOZ MASCULINA SUAVE (Alex): so o MP3 do servidor, para tudo.
          Se ela falhar depois das novas tentativas, a Bara NAO troca
          para outra voz: fica o texto na tela e o microfone reabre. */
       if(typeof karaokePrepare==='function') karaokePrepare(text);
