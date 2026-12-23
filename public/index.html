@@ -267,7 +267,7 @@ body.tv .nivel-btn{font-size:19px;padding:16px 6px}
 #stageBubble{order:4;width:100%;height:150px;min-height:150px;max-height:150px;margin:6px 0 0;padding:4px 2px;display:block;font-size:25px;line-height:1.3;overflow-y:auto;overflow-x:hidden;white-space:normal;word-break:normal;overflow-wrap:break-word;scrollbar-width:none}
 #stageBubble::-webkit-scrollbar{display:none}
 #stageBubble small{display:block;margin-top:6px}
-#stageBubble .kw{display:inline-block;transition:color .12s,transform .12s}
+#stageBubble .kw{display:inline-block;transition:color .07s,transform .07s}
 #stageBubble .kw.on{color:#ffc94d;transform:translateY(-3px) scale(1.06)}
 #stageBubble .kw.xp{color:#ffc94d}
 #stageScreen .bara-wrap{order:5;flex:1 1 auto;min-height:0;margin:0;align-items:flex-end}
@@ -466,7 +466,7 @@ body.tv #stageBubble{font-size:34px;height:150px;min-height:150px;max-height:150
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.0 teste rápido natural + voz M/F + mic só após entrar • Olá • 🇺🇸 Inglês (EUA)</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.1 rápido natural + voz M/F + mic só após entrar + karaoke no ritmo • Olá • 🇺🇸 Inglês (EUA)</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -2481,6 +2481,84 @@ function karaokeFit(el){
   var len=(el.textContent||'').length;
   el.style.fontSize = len>260?'15px':len>190?'17px':len>130?'19px':len>80?'22px':'25px'; el.scrollTop=0;
 }
+/* 2026-12-23: amarelo no RITMO da voz, sem bagunçar o resto.
+   Antes o amarelo andava pelo tamanho das letras no tempo total do
+   MP3: contava o silêncio do começo/fim e as pausas entre frases, e
+   andava sobre o texto em inglês enquanto a voz ainda falava a parte
+   em português — fora do ritmo. Agora:
+   1) só acende a parte do texto que está sendo falada agora (alinha a
+      frase falada com as palavras da tela; parte em português não
+      acende o inglês, e cada parte da sequência acende o seu trecho,
+      sem voltar ao começo);
+   2) o relógio é o SOM real (mesma análise de volume da boca):
+      silêncio do começo/fim e pausa longa entre frases não contam —
+      o amarelo espera na pausa e anda quando a voz volta;
+   3) peso por sílabas, não só por letras: palavra longa demora mais,
+      palavrinha passa rápido, igual fala de gente. */
+function karaNormWord(w){
+  return String(w||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9']/g,'');
+}
+function karaSyllables(w){
+  var t=karaNormWord(w); if(!t) return 1;
+  if(/^\d+$/.test(t)) return Math.max(1,t.length);
+  var groups=t.match(/[aeiouy]+/g);
+  return Math.max(1,groups?groups.length:1);
+}
+function karaWeight(raw){
+  var t=karaNormWord(raw);
+  return 0.45 + karaSyllables(raw)*0.5 + Math.min(t.length,12)*0.025;
+}
+/* Alinha a frase falada com as palavras da tela. Devolve o deslocamento
+   (palavra falada i = palavra da tela offset+i) ou null se a frase
+   falada não é o texto da tela (ex.: parte em português, texto em
+   inglês) — aí o amarelo fica apagado em vez de andar errado. */
+function karaAlign(bubbleNorms, spokenNorms){
+  if(!bubbleNorms.length || !spokenNorms.length) return null;
+  var best=null;
+  for(var offset=-(spokenNorms.length-1); offset<bubbleNorms.length; offset++){
+    var score=0, overlap=0;
+    for(var i=0;i<spokenNorms.length;i++){
+      var j=offset+i;
+      if(j<0 || j>=bubbleNorms.length) continue;
+      overlap++;
+      if(spokenNorms[i] && spokenNorms[i]===bubbleNorms[j]) score++;
+    }
+    if(overlap && (!best || score>best.score)) best={offset:offset,score:score,overlap:overlap};
+  }
+  if(!best) return null;
+  var need=Math.max(1,Math.ceil(Math.min(spokenNorms.length,bubbleNorms.length)*0.6));
+  return best.score>=need ? best.offset : null;
+}
+/* Trechos com voz de verdade no MP3 (volume a cada 10 ms, a mesma
+   análise da boca). Pausa curta entre sílabas junta; pausa longa
+   entre frases fica de fora do relógio do amarelo. */
+function karaVoicedInfo(env){
+  if(!env || !env.rms || !env.rms.length) return null;
+  var th=(env.threshold||0.02)*0.7, segs=[], start=-1, lastVoice=-1;
+  for(var i=0;i<env.rms.length;i++){
+    if(env.rms[i]>th){ if(start<0) start=i; lastVoice=i; }
+    else if(start>=0 && i-lastVoice>16){ /* >160 ms de silêncio: pausa */
+      segs.push([start*0.01,(lastVoice+1)*0.01]); start=-1;
+    }
+  }
+  if(start>=0) segs.push([start*0.01,(lastVoice+1)*0.01]);
+  segs=segs.filter(function(s){return s[1]-s[0]>=0.04;});
+  if(!segs.length) return null;
+  var total=0; segs.forEach(function(s){total+=s[1]-s[0];});
+  return total>0.1 ? {segs:segs,total:total} : null;
+}
+function karaVoicedProgress(info,t){
+  if(!info) return null;
+  var elapsed=0;
+  for(var i=0;i<info.segs.length;i++){
+    var s=info.segs[i];
+    if(t<=s[0]) break; /* silêncio antes/durante a pausa: amarelo espera */
+    elapsed+=Math.min(t,s[1])-s[0];
+    if(t<s[1]) break;
+    if(i<info.segs.length-1 && t<info.segs[i+1][0]) elapsed=Math.max(0,elapsed-0.001);
+  }
+  return Math.min(1,Math.max(0,elapsed/info.total));
+}
 var karaAudio=null,karaText='';
 function karaokePrepare(text){
   var el=$('stageBubble'); if(!el) return;
@@ -2494,26 +2572,47 @@ function karaokeSyncAudio(a,text){
   if(karaAudio===a && karaTimer) return; /* retomada apos pausa: mesmo relogio */
   karaAudio=a; karaText=String(text||karaText||'');
   var gen=++karaGen; if(karaTimer) clearInterval(karaTimer);
-  /* peso por palavra (letras+espaco): palavra longa demora mais */
-  var weights=words.map(function(w){return (w.textContent||'').length+1;});
+  var spokenRaw=karaText.split(/\s+/).filter(function(w){return karaNormWord(w);});
+  var offset=karaAlign(words.map(function(w){return karaNormWord(w.textContent);}),
+                       spokenRaw.map(karaNormWord));
+  if(offset===null){ /* frase falada não é o texto da tela: não finge */
+    words.forEach(function(w){w.classList.remove('on')});
+    return;
+  }
+  var weights=spokenRaw.map(karaWeight);
   var total=weights.reduce(function(x,y){return x+y;},0), cum=[],acc=0;
   weights.forEach(function(w){acc+=w;cum.push(acc/total);});
-  var last=-1;
+  var voiced=null, voicedTried=false, last=-1;
   var tick=function(){
     if(gen!==karaGen || karaAudio!==a){ if(karaTimer) clearInterval(karaTimer); return; }
-    var dur=(a.duration && isFinite(a.duration) && a.duration>0)?a.duration:0;
-    var p;
-    if(dur) p=Math.min(1,Math.max(0,(a.currentTime+0.08)/dur)); /* relogio REAL do audio */
-    else p=Math.min(0.98,(a.currentTime||0)/Math.max(1,(karaText.length||words.length*6)*0.068));
-    var i=0; while(i<words.length-1 && cum[i]<=p) i++;
-    if(i!==last){
-      words.forEach(function(w,j){w.classList.toggle('on',j===i);});
-      try{words[i].scrollIntoView({block:'center',behavior:'smooth'});}catch(e){}
-      last=i;
+    if(words.length && !el.contains(words[0])){ clearInterval(karaTimer); karaTimer=null; return; }
+    if(a.paused && !a.ended) return; /* pausou: amarelo espera junto */
+    if(!voicedTried && typeof baraMouthAudio!=='undefined' && baraMouthAudio===a && baraMouthEnvelope){
+      voiced=karaVoicedInfo(baraMouthEnvelope); voicedTried=true;
+    }
+    var t=(a.currentTime||0)+0.03; /* só compensa o desenho da tela */
+    var p=karaVoicedProgress(voiced,t);
+    if(p===null){
+      var dur=(a.duration && isFinite(a.duration) && a.duration>0)?a.duration:0;
+      if(dur) p=Math.min(1,Math.max(0,(t-0.05)/Math.max(0.1,dur-0.12)));
+      else p=Math.min(0.98,(a.currentTime||0)/Math.max(1,(karaText.length||words.length*6)*0.068));
+    }
+    var i=0; while(i<spokenRaw.length-1 && cum[i]<=p) i++;
+    var j=offset+i;
+    if(j<0) j=0; if(j>=words.length) j=words.length-1;
+    if(j!==last){
+      words.forEach(function(w,k){w.classList.toggle('on',k===j);});
+      /* rola só se a palavra saiu da área visível, sem rolagem suave
+         atrasada atrás da voz */
+      try{
+        var wr=words[j].getBoundingClientRect(), er=el.getBoundingClientRect();
+        if(wr.top<er.top+2 || wr.bottom>er.bottom-2) el.scrollTop+=wr.top-er.top-10;
+      }catch(e){}
+      last=j;
     }
     if(a.ended){ clearInterval(karaTimer); karaTimer=null; }
   };
-  tick(); karaTimer=setInterval(tick,40);
+  tick(); karaTimer=setInterval(tick,30);
 }
 function karaokeFinishAudio(a){
   if(karaAudio!==a) return;
@@ -2780,11 +2879,12 @@ function freeGuidedReply(text){
      tá quente por aí como é que tá os tempos por aí" caía no "como tá"
      da saudação e ela devolvia "Estou ótima, e você?" sem responder
      sobre o sol/tempo que ele perguntou. */
-  var weatherAsk=/como (e que )?(ta|esta|anda|vai|vao) (o |os )?(tempo|tempos|clima)|\b(tempo|tempos|clima) (ai|por ai)\b/.test(t);
+  var weatherAsk=/como (e que )?(ta|esta|anda|vai|vao) (o |os |a )?(tempo|tempos|clima|sol|calor|frio|chuva)\b|\b(tempo|tempos|clima|sol|calor|frio|chuva) (ai|por ai)\b|\be o (sol|tempo|clima)\b/.test(t);
+  var sunAsk=/como (e que )?(ta|esta|anda|vai) o sol\b|\bsol (ai|por ai)\b|\be o sol\b/.test(t);
   var hotTalk=/\b(sol|calor)\b[^.?!]{0,24}\b(quente|forte|danado)\b|\b(ta|esta|fazendo) (muito )?calor\b|\bcalorzao\b/.test(t);
   var weatherLang={en:["It's hot today! Drink some water, okay?","It's cold today! Keep warm, okay?","It's raining! Take an umbrella, okay?"],es:['¡Hace calor hoy! Toma agua, ¿vale?','¡Hace frío hoy! Abrígate, ¿vale?','¡Está lloviendo! Lleva paraguas, ¿vale?'],fr:["Il fait chaud aujourd'hui ! Bois de l'eau, d'accord ?","Il fait froid aujourd'hui ! Couvre-toi bien, d'accord ?","Il pleut ! Prends un parapluie, d'accord ?"],it:['Oggi fa caldo! Bevi acqua, va bene?','Oggi fa freddo! Copriti bene, va bene?',"Sta piovendo! Prendi l'ombrello, va bene?"]}[S.lang]||["It's hot today! Drink some water, okay?","It's cold today! Keep warm, okay?","It's raining! Take an umbrella, okay?"];
   if(weatherAsk || hotTalk){
-    return {lang:weatherLang[0], pt:(hotTalk&&weatherAsk?'Tô bem também'+(name?', '+name:'')+'! Eu não sinto o tempo daqui, mas aí o sol tá forte mesmo — bebe água e procura uma sombra. Tá calorzão ou só um solzinho?':hotTalk?'Eita, sol forte aí'+(name?', '+name:'')+'! Bebe água e procura uma sombra. Tá calorzão ou só um solzinho?':'Eu não sinto o tempo daqui'+(name?', '+name:'')+', mas me conta: aí tá sol, calor, frio ou chuva?'), correction:null};
+    return {lang:(sunAsk&&!hotTalk?({en:'Is the sun strong there? Drink some water, okay?',es:'¿El sol está fuerte ahí? Toma agua, ¿vale?',fr:"Le soleil est fort chez toi ? Bois de l'eau, d'accord ?",it:'Il sole è forte da te? Bevi acqua, va bene?'}[S.lang]||'Is the sun strong there? Drink some water, okay?'):weatherLang[0]), pt:(hotTalk&&weatherAsk?'Tô bem também'+(name?', '+name:'')+'! Eu não sinto o tempo daqui, mas aí o sol tá forte mesmo — bebe água e procura uma sombra. Tá calorzão ou só um solzinho?':hotTalk?'Eita, sol forte aí'+(name?', '+name:'')+'! Bebe água e procura uma sombra. Tá calorzão ou só um solzinho?':sunAsk?'Eu não consigo ver o sol daqui'+(name?', '+name:'')+', mas me conta: aí ele tá forte ou tá tranquilo? Se tiver forte, bebe água e procura uma sombra.':'Eu não sinto o tempo daqui'+(name?', '+name:'')+', mas me conta: aí tá sol, calor, frio ou chuva?'), correction:null};
   }
   if(/\b(ta|esta|fazendo) (muito )?frio\b|\bfriozao\b/.test(t)){
     return {lang:weatherLang[1], pt:'Eita, frio aí'+(name?', '+name:'')+'! Se agasalha bem. Tá friozão ou só um ventinho gelado?', correction:null};
