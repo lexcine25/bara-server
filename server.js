@@ -134,7 +134,7 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     ...(nivelLine ? [nivelLine] : []),
     ...(nivelMatLine ? [nivelMatLine] : []),
     "CONTEXTO: use o histórico e a sequência das falas; entenda respostas curtas, trocadilhos, armadilhas e erros de transcrição pelo contexto. Nome da Bara pode vir Mara/Mera/Bora/Obara/Vara/Para quando chamando — nunca corrija ele por isso. Se repetir erro, explique de outro jeito, ensine o certo e confira com pergunta nova.",
-    "RESPONDA NA HORA, COMO GENTE: a ÚLTIMA fala manda. Responda direto ao que ele perguntou, sem repetir saudação, sem elogio genérico e sem transformar tudo em aula. Ex.: 'obara hoje eu vou trabalhar' -> sobre o trabalho; 'seu nome é mera né' -> 'Isso, meu nome é Bara!' com carinho; 'como tá o sol aí' -> sobre o sol, sem inventar temperatura; 'me informar as horas' -> hora certa de Brasília acima; 'sol tá quente, como tá o tempo aí' -> sobre sol/calor; 'você sabe me informar se o supermercado vai ficar aberto no final de ano' -> diga que não sabe com certeza sem saber qual supermercado, pergunte o nome, nunca invente horário de loja/lugar. Confira fato/conta; se não souber, diga que não sabe.",
+    "RESPONDA NA HORA, COMO GENTE: a ÚLTIMA fala manda. Responda direto ao que ele perguntou, sem repetir saudação, sem elogio genérico e sem transformar tudo em aula. Ex.: 'obara hoje eu vou trabalhar' -> sobre o trabalho; 'seu nome é mera né' -> 'Isso, meu nome é Bara!' com carinho; 'como tá o sol aí' -> sobre o sol, sem inventar temperatura; 'me informar as horas' -> hora certa de Brasília acima; 'sol tá quente, como tá o tempo aí' -> sobre sol/calor; 'você sabe me informar se o supermercado vai ficar aberto no final de ano' -> diga que não sabe com certeza sem saber qual supermercado, pergunte o nome, nunca invente horário de loja/lugar; se ele responder o nome ('é o supermercado Assaí'), continue o MESMO assunto usando a memória: reconheça o nome, diga que ainda não sabe o horário daquela unidade e pergunte a cidade/bairro — nunca responda genérico nem esqueça a pergunta anterior. Confira fato/conta; se não souber, diga que não sabe.",
     "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
     falouPt
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
@@ -172,7 +172,50 @@ function parseGeminiText(text) {
 function normalizeChatText(text) {
   return String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 }
-function fastRelevantReply(message, lang, userName) {
+// Memória da conversa para lugar/horário: ela perguntou o nome do
+// supermercado e ele respondeu curto ("é o supermercado Assaí").
+// Sem isto a resposta caía no "Pensando..." e depois no genérico
+// "Tell me more!" (foto do Alex, 2026-12-23) — ela parecia esquecer
+// a própria pergunta. Nome conhecido ganha a grafia certa; nome
+// falado livre é aproveitado do jeito que ele disse.
+const KNOWN_PLACES = [
+  ["assai", "Assaí"], ["atacadao", "Atacadão"], ["carrefour", "Carrefour"],
+  ["pao de acucar", "Pão de Açúcar"], ["extra", "Extra"], ["big", "Big"],
+  ["walmart", "Walmart"], ["makro", "Makro"], ["tenda", "Tenda"],
+  ["fort atacadista", "Fort Atacadista"], ["supermercados bh", "Supermercados BH"],
+  ["epa", "EPA"], ["mineirao", "Mineirão"], ["super nosso", "Super Nosso"],
+  ["condor", "Condor"], ["angeloni", "Angeloni"], ["giassi", "Giassi"],
+  ["bistek", "Bistek"], ["imperatriz", "Imperatriz"], ["nordestao", "Nordestão"],
+  ["pague menos", "Pague Menos"], ["sao luiz", "São Luiz"], ["cometa", "Cometa"],
+  ["frangolandia", "Frangolândia"], ["pinheiro", "Pinheiro"], ["guanabara", "Guanabara"],
+  ["mundial", "Mundial"], ["prezunic", "Prezunic"], ["zona sul", "Zona Sul"],
+  ["zaffari", "Zaffari"], ["bourbon", "Bourbon"], ["st marche", "St. Marche"],
+  ["muffato", "Muffato"], ["savegnago", "Savegnago"], ["covabra", "Covabra"],
+  ["sonda", "Sonda"], ["hirota", "Hirota"], ["oba", "Oba"], ["kroger", "Kroger"],
+];
+function extractPlaceName(message, t, inContext) {
+  for (const [key, label] of KNOWN_PLACES) {
+    if (new RegExp("\\b" + key.replace(/ /g, "\\s+") + "\\b").test(t)) return label;
+  }
+  const clean = (s) => String(s || "").replace(/[.!?,;:"“”]/g, " ").replace(/\s+/g, " ").trim()
+    .split(" ").filter(Boolean)
+    .filter((w) => !/^(vai|abre|abrir|aberto|aberta|fecha|fechado|funciona|horario|final|natal|feriado|hoje|amanha|domingo)$/i.test(normalizeChatText(w)))
+    .slice(0, 3).join(" ");
+  let m = String(message || "").match(/\b(?:supermercado|mercado|loja|farmacia|farmácia|padaria|shopping)\s+(?:é\s+|eh\s+|e\s+)?(?:o\s+|a\s+)?(.+)$/i);
+  if (m) { const n = clean(m[1]); if (n && normalizeChatText(n).length >= 2) return n; }
+  m = String(message || "").match(/\b(?:nome dele|nome dela|nome é|nome eh|se chama|chama)\s+(?:é\s+|eh\s+|e\s+)?(?:o\s+|a\s+)?(.+)$/i);
+  if (m) { const n = clean(m[1]); if (n && normalizeChatText(n).length >= 2) return n; }
+  if (inContext) {
+    m = String(message || "").match(/^\s*(?:é|eh|e)\s+(?:o|a)\s+(.+)$/i);
+    if (m) {
+      const n = clean(m[1]);
+      const nt = normalizeChatText(n);
+      if (n && nt.length >= 2 && !/\b(sol|tempo|calor|frio|chuva|hora|horas|trabalho|meu nome|seu nome)\b/.test(nt)) return n;
+    }
+  }
+  return null;
+}
+function fastRelevantReply(message, lang, userName, history) {
   const t = normalizeChatText(message);
   // Hora/data: pergunta direta responde na hora com Brasília, sem IA
   // e sem elogio genérico. Vizinhos: "como se diz horas em inglês" e
@@ -207,6 +250,33 @@ function fastRelevantReply(message, lang, userName) {
   // Vizinho: "como se diz supermercado em inglês" é aula, não horário.
   const placeAsk = !wordLesson && /\b(supermercado|mercado|loja|farmacia|padaria|shopping|posto de gasolina)\b/.test(t) &&
     /\b(aberto|aberta|abre|abrir|fecha|fechado|fechada|funciona|funcionar|horario|final de ano|natal|ano novo|feriado|domingo|hoje|amanha)\b/.test(t);
+  // Continuação com memória: a pergunta anterior era o nome do lugar
+  // (ou o horário dele) e agora ele só respondeu o nome/cidade.
+  const histArr = (Array.isArray(history) ? history : []).slice(-6);
+  const histText = normalizeChatText(histArr.map((h) => (h && h.text) || "").join("\n"));
+  const placeContext = /qual e o nome dele|qual supermercado|depende de qual supermercado|supermercado[^.?!]{0,60}(final de ano|aberto|horario)|(final de ano|aberto|horario)[^.?!]{0,60}supermercado/.test(histText);
+  const cityContext = /em qual cidade ou bairro fica|qual cidade fica|em que cidade fica/.test(histText);
+  const placeName = wordLesson ? null : extractPlaceName(message, t, placeContext);
+  if (!wordLesson && placeName && (placeContext || placeAsk || /\b(supermercado|mercado|loja|farmacia|padaria|shopping)\b/.test(t))) {
+    const nameP = userName ? ", " + userName : "";
+    return {
+      reply_pt: "Ah, o " + placeName + nameP + "! Agora entendi. Mesmo assim eu não sei o horário certo dessa unidade no final de ano, porque cada unidade pode mudar o horário. Em qual cidade ou bairro fica esse " + placeName + "? Aí vale confirmar o horário dessa unidade antes de ir.",
+      reply_lang: ({ en: "Ah, " + placeName + "! I still don't know that store's holiday hours for sure. Which city is it in?", es: "¡Ah, " + placeName + "! Todavía no sé el horario de esa tienda en fin de año. ¿En qué ciudad queda?", fr: "Ah, " + placeName + " ! Je ne connais pas encore les horaires de ce magasin pour les fêtes. C'est dans quelle ville ?", it: "Ah, " + placeName + "! Non conosco ancora gli orari di quel negozio per le feste. In che città si trova?" }[lang] || ("Ah, " + placeName + "! Which city is it in?")),
+      correction: null,
+    };
+  }
+  if (!wordLesson && cityContext && t.split(/\s+/).filter(Boolean).length <= 7 && !/\?/.test(String(message || ""))) {
+    const prevPlace = extractPlaceName(histArr.map((h) => (h && h.text) || "").join(" "), histText, false) || "supermercado";
+    const city = String(message || "").replace(/[.!?,;:"“”]/g, " ").replace(/\b(fica|é|eh|e|em|na|no|aqui em|aqui na|aqui no)\b/gi, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
+    if (city && normalizeChatText(city).length >= 2) {
+      const nameP = userName ? ", " + userName : "";
+      return {
+        reply_pt: "Entendi" + nameP + ": o " + prevPlace + " de " + city + ". Eu não tenho o horário confirmado dessa unidade aqui, então não vou inventar. Procura por \"" + prevPlace + " " + city + " horário final de ano\" ou liga pra unidade antes de ir, tá?",
+        reply_lang: ({ en: "Got it: the " + prevPlace + " in " + city + ". I don't have that store's confirmed holiday hours, so please check before you go.", es: "Entendido: el " + prevPlace + " de " + city + ". No tengo el horario confirmado de esa tienda, confirma antes de ir.", fr: "Compris : le " + prevPlace + " de " + city + ". Je n'ai pas les horaires confirmés de ce magasin, vérifie avant d'y aller.", it: "Capito: il " + prevPlace + " di " + city + ". Non ho gli orari confermati di quel negozio, controlla prima di andare." }[lang] || ("Got it: the " + prevPlace + " in " + city + ".")),
+        correction: null,
+      };
+    }
+  }
   if (placeAsk) {
     const nameP = userName ? ", " + userName : "";
     return {
@@ -905,14 +975,14 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.3", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v43-supermercado-honesto-rapido-relevante", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "conversa-comum-na-hora-ia-sem-pensar" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.4", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v44-memoria-assai-supermercado-rapido-honesto", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "conversa-comum-na-hora-ia-sem-pensar" });
 
     // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
     // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
     // da conta liberada. Sem conta liberada, conversa/voz/ouvir
     // param — versão antiga aberta sem conta não usa a Bara.
     if (url === "/api/chat" || url === "/api/voz" || url === "/api/ouvir") {
-      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.3", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.3" });
+      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.4", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.4" });
     }
 
     if (req.method === "GET" && url === "/api/ranking") {
@@ -1111,7 +1181,7 @@ async function handleApi(req, res) {
       const lang = ["en", "es", "fr", "it"].includes(body.lang) ? body.lang : "en";
       const userName = firstName(String(body.userName || "Alex").slice(0, 40));
       const gender = validGender(body.gender);
-      const fast = fastRelevantReply(message, lang, userName);
+      const fast = fastRelevantReply(message, lang, userName, body.history || []);
       if (!fast && !GEMINI_API_KEY) {
         return send(res, 503, { aiConfigured: false, error: "A IA da Bara ainda não foi configurada. Peça ao Alex para colocar a chave do Gemini no Railway (Variables > GEMINI_API_KEY) — enquanto isso, a Bara continua no modo guiado." });
       }
