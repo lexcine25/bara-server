@@ -466,7 +466,7 @@ body.tv #stageBubble{font-size:34px;height:150px;min-height:150px;max-height:150
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.5 localização do Assaí mesmo xingando, rápido e sem genérico + conversa igual gente + voz M/F + mic só após entrar + karaoke no ritmo • Olá • 🇺🇸 Inglês (EUA)</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.6 travou/burra sem genérico, rápido e sem travar no Pensando + conversa igual gente + voz M/F + mic só após entrar + karaoke no ritmo • Olá • 🇺🇸 Inglês (EUA)</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -2751,7 +2751,7 @@ function checkTrap(heard, t){
    continuar — é só falar de novo. Na TV / Fire Stick sem microfone, a
    conversa é digitada (o palco já cai para digitação sozinho). */
 var BARA_API = 'https://bara-server-production-29e04c98.up.railway.app';
-var FREE_AI_TIMEOUT_MS = 5200; /* servidor rapido: teto 4,6s */ /* v2.1 corrigida: 10 s por tentativa (era 15 s) — o servidor já limita a cadeia de modelos a ~10 s no total; esperar 15 s só alongava o "Pensando...". Com 1 retry depois de 1 s, a resposta guiada chega em no máximo ~21 s em vez de ~33 s */
+var FREE_AI_TIMEOUT_MS = 4500; /* servidor rapido: teto 4,6s */ /* v2.1 corrigida: 10 s por tentativa (era 15 s) — o servidor já limita a cadeia de modelos a ~10 s no total; esperar 15 s só alongava o "Pensando...". Com 1 retry depois de 1 s, a resposta guiada chega em no máximo ~21 s em vez de ~33 s */
 /* v1.9 corrigida — o motivo "network" mentia: dizia "Sem internet" mesmo
    com o telefone online (a falha era na chamada ao servidor, não na
    internet do telefone — o Alex mandou a captura). Agora distingue:
@@ -2822,7 +2822,7 @@ function askBaraAI(message, spokenLang){
 /* Respostas no idioma, para o modo guiado local (sem IA). */
 var FREE_HI = {en:"I'm fine, thank you! And you?", es:'¡Estoy muy bien, gracias! ¿Y tú?', fr:'Je vais très bien, merci ! Et toi ?', it:'Sto molto bene, grazie! E tu?'};
 var FREE_BYE = {en:'Bye! Come back soon, we still have a lot to practice!', es:'¡Adiós! ¡Vuelve pronto, todavía tenemos mucho que practicar!', fr:'Au revoir ! Reviens vite, on a encore beaucoup à pratiquer !', it:'Ciao! Torna presto, abbiamo ancora tanto da praticare!'};
-var FREE_GENERIC = {en:'Very good! Keep talking to me!', es:'¡Muy bien! ¡Sigue hablando conmigo!', fr:'Très bien ! Continue à parler avec moi !', it:'Molto bene! Continua a parlare con me!'};
+/* sem FREE_GENERIC: elogio genérico foi removido (2026-12-23) */
 function findVocabWord(t){
   /* procura uma palavra conhecida do banco no texto falado (nos dois sentidos);
      v3.0: primeiro no banco do nivel atual, depois nos outros niveis.
@@ -2887,7 +2887,7 @@ function extractPlaceName(text,t,inContext){
   }
   function clean(s){
     return String(s||'').replace(/[.!?,;:"“”]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(Boolean)
-      .filter(function(w){ return !/^(vai|abre|abrir|aberto|aberta|fecha|fechado|funciona|horario|final|natal|feriado|hoje|amanha|domingo)$/.test(norm(w)); })
+      .filter(function(w){ return !/^(vai|ficar|fica|abre|abrir|aberto|aberta|fecha|fechado|funciona|horario|final|natal|feriado|hoje|amanha|domingo|no|na|de|do|da|o|a|se|que|em|ano|novo)$/.test(norm(w)); })
       .slice(0,3).join(' ');
   }
   var m=String(text||'').match(/\b(?:supermercado|mercado|loja|farmacia|farmácia|padaria|shopping)\s+(?:é\s+|eh\s+|e\s+)?(?:o\s+|a\s+)?(.+)$/i);
@@ -2952,8 +2952,31 @@ function freeGuidedReply(text){
   var L=LANGS[S.lang];
   var t=norm(text||'');
   var name=(S.user&&S.user.name||'').split(' ')[0];
+  /* Travou/burra/frustração ANTES de tudo (fotos 2026-12-23):
+     "você é burra mais do que eu" recebia desculpa genérica e
+     "p**** travou" ficava "Pensando..." e caía em "Very good!".
+     Reconhece o erro, sem palavrão de volta. Aula de palavra e
+     frase com bairro/cidade ficam de fora (vizinhos v4.5). */
+  var wordLessonEarly=/\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t);
+  var hasLocationPhrase=/\b(bairro|cidade|fica em|fica na|fica no|serra|espirito santo)\b/.test(t);
+  if(!wordLessonEarly && !hasLocationPhrase && /\b(travou|travando|congelou|congelando|parou de responder|nao respondeu|demorou demais|ta demorando|esta demorando)\b/.test(t)){
+    var histEarly=norm((S.freeHistory||[]).slice(-6).map(function(x){ return (x&&x.text)||''; }).join('\n'));
+    var resume=/assai|supermercado/.test(histEarly)?' A gente tava falando do supermercado — me fala de novo onde a gente parou que eu continuo certo.':' Me fala de novo o que você ia dizer que eu respondo na hora.';
+    return {lang:({en:"Sorry, I froze! I'm back and listening. Tell me again?",es:'¡Perdón, me trabé! Ya volví y te escucho. ¿Me lo dices de nuevo?',fr:"Pardon, je me suis figée ! Je suis de retour et je t'écoute. Tu me redis ?",it:'Scusa, mi sono bloccata! Sono tornata e ti ascolto. Me lo ridici?'}[S.lang]||"Sorry, I froze! I'm back and listening. Tell me again?"), pt:'Desculpa'+(name?', '+name:'')+', travei mesmo. Já voltei e tô te ouvindo.'+resume, correction:null};
+  }
+  if(!wordLessonEarly && !hasLocationPhrase && (/\b(burra|burro|idiota|inutil|surda)\b/.test(t) || /\b(nao entende nada|nao entende|nao escuta|nao ouve|nao responde|sem condicao|nao tem condicao|merda nenhuma|porra nenhuma)\b/.test(t))){
+    if(/burr[ao] (mais )?do que eu|mais burr[ao] do que eu/.test(t)){
+      return {lang:({en:"No way, you're not dumb — I was the one who froze. Sorry! Ask me again and I'll answer right.",es:'¡Qué va, tú no eres tonto! Fui yo la que se trabó. Perdón, pregúntame de nuevo.',fr:"Mais non, tu n'es pas bête ! C'est moi qui me suis figée. Pardon, redemande-moi.",it:'Ma no, non sei stupido! Sono io che mi sono bloccata. Scusa, chiedimi di nuovo.'}[S.lang]||"No way, you're not dumb — I was the one who froze. Sorry! Ask me again and I'll answer right."), pt:'Que nada'+(name?', '+name:'')+', você não é burro não — quem errou e travou fui eu. Desculpa. Me faz a pergunta de novo que eu respondo certo agora, sem enrolar.', correction:null};
+    }
+    return {lang:({en:"Sorry, that answer was bad. Ask me again and I'll answer straight.",es:'Perdón, esa respuesta fue mala. Pregúntame de nuevo y te respondo directo.',fr:'Pardon, cette réponse était mauvaise. Redemande-moi et je répondrai directement.',it:'Scusa, quella risposta era sbagliata. Chiedimi di nuovo e ti rispondo diretto.'}[S.lang]||"Sorry, that answer was bad. Ask me again and I'll answer straight."), pt:'Desculpa'+(name?', '+name:'')+', fui mal nessa resposta mesmo. Não vou enrolar nem responder genérico: me pergunta de novo do seu jeito que eu respondo direto e certo.', correction:null};
+  }
   /* Continuação com memória ANTES de tudo: "é o supermercado Assaí"
      depois de ela perguntar o nome continua o assunto, sem genérico. */
+  if(wordLessonEarly && /\b(burro|burra|travou|supermercado)\b/.test(t)){
+    var wl=/supermercado/.test(t)?{pt:'supermercado',en:'supermarket',es:'supermercado',fr:'supermarché',it:'supermercato'}:/travou/.test(t)?{pt:'travou',en:'it froze',es:'se trabó',fr:"ça s'est figé",it:'si è bloccato'}:{pt:'burro',en:'donkey',es:'burro',fr:'âne',it:'asino'};
+    var wordL=wl[S.lang]||wl.en;
+    return {lang:wordL+'!', pt:'"'+wl.pt+'" em '+L.name+' é "'+wordL+'".', correction:wordL};
+  }
   var placeFollow=placeFollowupGuided(text,t,name);
   if(placeFollow) return placeFollow;
   /* 2026-12-23: tempo/calor ANTES da saudação. "tô bem vara mas o sol
@@ -3062,7 +3085,7 @@ function freeGuidedReply(text){
   }
   if(/\b(cansado|cansada|sono|dormir mal|exausto)\b/.test(t)) return {lang:"Oh no, rest a little, okay? Tell me about your day.", pt:'Ai, descansa um pouquinho, tá? Me conta como foi seu dia, estou te ouvindo.', correction:null};
   if(/\b(triste|chateado|chateada|mal hoje|nao estou bem)\b/.test(t)) return {lang:"I'm here with you. Tell me what happened.", pt:'Estou aqui com você. Me conta o que aconteceu, sem pressa.', correction:null};
-  if(/\b(feliz|alegre|muito bem|otimo|maravilha|deu certo)\b/.test(t)) return {lang:"That's wonderful! Tell me more!", pt:'Que maravilha! Fico feliz por você! Me conta mais!', correction:null};
+  if(/\b(feliz|alegre|muito bem|otimo|maravilha|deu certo)\b/.test(t)) return {lang:"That's wonderful! What made you so happy?", pt:'Que maravilha! Fico feliz por você! O que te deixou tão feliz?', correction:null};
   if(/\b(radio|musica|sertanejo|pagode|dance|internacional)\b/.test(t)) return {lang:"I love music too! What are you listening to?", pt:'Eu também adoro música! O que você está ouvindo na rádio hoje?', correction:null};
   if(/\b(futebol|jogo|time|gol)\b/.test(t)) return {lang:"Oh, football! Who are you rooting for?", pt:'Futebol! Pra quem você está torcendo?', correction:null};
   if(/\b(fome|comer|almoco|janta|cafe da manha|comida)\b/.test(t)) return {lang:"Yum! What did you eat?", pt:'Hmm, que delícia! O que você comeu?', correction:null};
@@ -3080,37 +3103,17 @@ function freeGuidedReply(text){
   if(/\b(voce sabe|sabe me informar|sabe me dizer|qual|quais|quando|onde|quem|por que|porque|como|quanto|quantos|quantas|vai ficar|vai estar|esta aberto|ta aberto)\b/.test(t)){
     return {lang:({en:"I don't know that for sure. Tell me a little more?",es:'Eso no lo sé con seguridad. ¿Me cuentas un poco más?',fr:"Je ne sais pas ça avec certitude. Tu m'en dis un peu plus ?",it:'Questo non lo so con certezza. Mi racconti un po\' di più?'}[S.lang]||"I don't know that for sure. Tell me a little more?"), pt:'Isso eu não sei te dizer com certeza'+(name?', '+name:'')+', e não quero te passar informação errada. Me conta um pouquinho mais?', correction:null};
   }
-  if(hasProfanity(t+' '+String(text||'').toLowerCase()) && /\b(nao entende|nao escuta|nao ouve|nao responde|surda|burra|merda nenhuma|porra nenhuma)\b/.test(t)){
-    return {lang:"I heard you, sorry! Tell me again and I will answer right.", pt:'Ouvi sim'+(name?', '+name:'')+', desculpa. Me fala de novo do seu jeito que eu respondo certo, sem enrolar.', correction:null};
-  }
   var w3=(t.split(/\s+/).filter(Boolean).length<=4) ? findVocabWord(t) : null;
   if(w3){
     return {lang:w3.word+'! Very good!', pt:'Boa! "'+w3.word+'" significa "'+w3.pt+'" em português. Continua!', correction:null};
   }
-  /* v3.0: modo guiado no nivel da pessoa — Basico com muito portugues de
-     apoio e frase curtinha; Avancado com mais lingua-alvo. */
-  var nivelAtual=currentLevel();
-  var generics;
-  if(nivelAtual==='basico'){
-    generics=[
-      {lang:FREE_GENERIC[S.lang], pt:'Legal! Me conta mais disso, com calma — estou adorando conversar com você! Se quiser, fala em português mesmo que eu te ajudo.'},
-      {lang:'Tell me more!', pt:'Me conta mais! Estou te ouvindo. Pode falar em português, sem pressa.'},
-      {lang:'Very good!', pt:'Muito bem! E aí, o que mais aconteceu? Pode falar do seu jeito que eu te acompanho.'}
-    ];
-  } else if(nivelAtual==='avancado'){
-    generics=[
-      {lang:FREE_GENERIC[S.lang], pt:'Que interessante! Me conta mais, com detalhes — adoro conversar com você nesse nível!'},
-      {lang:'Tell me more about that!', pt:'Me conta mais sobre isso! Tenta usar palavras novas em '+L.name+'.'},
-      {lang:'That sounds great! What happened next?', pt:'Parece ótimo! E o que aconteceu depois?'}
-    ];
-  } else {
-    generics=[
-      {lang:FREE_GENERIC[S.lang], pt:'Legal! Me conta mais disso — estou adorando conversar com você!'},
-      {lang:'Tell me more!', pt:'Me conta mais! Estou te ouvindo — fala mais um pouco em '+L.name+'.'},
-      {lang:'Good! Try again!', pt:'Entendi! E aí, o que mais aconteceu? Pode falar do seu jeito que eu te acompanho.'}
-    ];
-  }
-  return generics[Math.floor(Math.random()*generics.length)];
+  /* Sem genérico NUNCA (fotos 2026-12-23): nada de "Very good! Keep
+     talking / Tell me more / Legal! Me conta mais" para fala que ela
+     não entendeu. Repete o que ouviu (sem palavrão) e pede o pedaço
+     que falta, para responder certo em vez de fingir que entendeu. */
+  var heardClean=String(text||'').replace(/[a-zA-ZÀ-ú]\*{2,}/g,'').replace(/\b(caralho|porra|merda|cacete|desgraça|puta)\b/gi,'').replace(/\s+/g,' ').trim().slice(0,80);
+  return {lang:({en:"I heard you! Tell me a little more about that so I answer right?",es:'¡Te escuché! ¿Me cuentas un poco más de eso para responder bien?',fr:"Je t'ai entendu ! Tu m'en dis un peu plus pour que je réponde bien ?",it:"Ti ho sentito! Mi racconti un po' di più così rispondo bene?"}[S.lang]||"I heard you! Tell me a little more about that so I answer right?"),
+    pt:(heardClean?'Ouvi você falar "'+heardClean+'"'+(name?', '+name:'')+'. ':'Ouvi você'+(name?', '+name:'')+'. ')+'Me conta um pouquinho mais disso pra eu responder certo, sem enrolar?', correction:null};
 }
 /* O usuário falou qualquer coisa: conta XP, pergunta à IA (ou ao modo
    guiado), fala a resposta em voz alta e por escrito e reabre o
@@ -3164,6 +3167,7 @@ function startStudyFromVoice(intent, heard){
    responder genérico nem fugir da pergunta. */
 function freeInstantReply(text){
   var t=norm(text||'');
+  if(/\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t) && /\b(burra|burro|travou|supermercado)\b/.test(t)) return null;
   var words=t.split(/\s+/).filter(Boolean).length;
   var narrow =
     /\b(me ouvindo|me ouvir|me escutando|me escutar|ouvindo bem|escutando bem)\b/.test(t) ||
@@ -3181,7 +3185,8 @@ function freeInstantReply(text){
     /\b(me conta uma piada|conta uma piada|tell me a joke)\b/.test(t) ||
     /\b(quantos anos voce tem|how old are you|o que voce esta fazendo|what are you doing)\b/.test(t) ||
     (!/\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t) && /\b(supermercado|mercado|loja|farmacia|padaria|shopping)\b/.test(t) && /\b(aberto|aberta|abre|abrir|fecha|fechado|funciona|horario|final de ano|natal|ano novo|feriado|domingo|hoje|amanha)\b/.test(t)) ||
-    (hasProfanity(t+' '+String(text||'').toLowerCase()) && /\b(nao entende|nao escuta|nao ouve|nao responde|surda|burra)\b/.test(t)) ||
+    /\b(travou|travando|congelou|congelando|parou de responder|nao respondeu|demorou demais)\b/.test(t) ||
+    /\b(burra|burro|idiota|inutil|surda|nao entende nada|nao entende|nao escuta|nao ouve|nao responde|sem condicao|nao tem condicao)\b/.test(t) ||
     !!placeFollowupGuided(text,t,'');
   if(!narrow) return null;
   var r=freeGuidedReply(text);
@@ -3214,17 +3219,15 @@ function freeHeard(text, spoken){
   if(S.freeHistory.length>8) S.freeHistory=S.freeHistory.slice(-8);
   $('stageLive').textContent='🗣️ "'+heard+'"';
   var instant=freeInstantReply(heard);
-  if(instant){ $('stageStatus').textContent='🗣️ Respondendo...'; }
-  else {
-    $('stageStatus').textContent='💭 Pensando...';
-    bubble('Você disse: <b>"'+esc(heard)+'"</b>', 'A Bara está pensando na resposta...');
-  }
+  $('stageStatus').textContent='🗣️ Respondendo...';
+  if(!instant) bubble('Você disse: <b>"'+esc(heard)+'"</b>', 'A Bara já vai responder...');
   var L=LANGS[S.lang];
   (instant ? Promise.resolve(instant) : askBaraAI(heard, spokenLang)).then(function(ai){
     /* Saiu do modo, pulou ou já começou outra troca: resposta velha não fala. */
     if(!S.waiting || S.mode!=='free' || S.freeSeq!==mySeq) return;
     var r, usedAI=false;
-    if(ai && ai.ok){ r={lang:ai.reply_lang, pt:ai.reply_pt, correction:ai.correction}; usedAI=true; clearBigErr(); }
+    var genericAi=ai && ai.ok && /very good|keep talking|tell me more|me conta mais|legal! me conta/i.test(String(ai.reply_pt||'')+' '+String(ai.reply_lang||'')) && /\?|\b(qual|quais|quando|onde|quem|por ?que|como|quanto|sabe|travou|burra|burro)\b/.test(norm(heard));
+    if(ai && ai.ok && !genericAi){ r={lang:ai.reply_lang, pt:ai.reply_pt, correction:ai.correction}; usedAI=true; clearBigErr(); }
     else { r=freeGuidedReply(heard); showBigErr(aiFailText(ai && ai.reason)); }
     var hint=(r.correction? '✅ Correção: "'+esc(r.correction)+'" — ':'') + esc(r.pt);
     bubble('<b>'+esc(r.lang)+'</b>', hint);
