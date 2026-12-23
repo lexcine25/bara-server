@@ -68,14 +68,14 @@ function geminiUrl(model) {
 // resposta chegar antes do limite do app. Um 404 do Google volta rápido
 // (menos de 1s), então a cadeia inteira costuma caber; só quando o Google
 // trava é que o orçamento corta as tentativas restantes (cabem 2).
-const GEMINI_ATTEMPT_TIMEOUT_MS = 2300; /* rapido: nao fica pensando */
-const GEMINI_TOTAL_BUDGET_MS = 4600;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 1900; /* rapido: nao fica pensando */
+const GEMINI_TOTAL_BUDGET_MS = 3800;
 // Apaga qualquer coisa parecida com chave de API antes de registrar em log.
 function redactKey(text) {
   return String(text || "").replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave oculta]");
 }
 const CHAT_MAX_MSG = 500;
-const CHAT_MAX_HISTORY = 6; /* memoria curta da conversa = rapido e no contexto */
+const CHAT_MAX_HISTORY = 4; /* memoria curta da conversa = rapido e no contexto */
 // Anti-abuso simples por IP. Chat e transcrição têm limites separados:
 // a escuta em todas as páginas transcreve cada fala e depois conversa,
 // então um limite compartilhado bloquearia a Bara no meio do papo.
@@ -133,11 +133,8 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     "Público: crianças de 8 anos para cima e adultos. Linguagem gentil, clara e adequada para criança, sem infantilizar a ponto de afastar adulto. Temas do dia a dia que servem para os dois (família, comida, escola, trabalho leve, viagem, esportes, música, natureza, tecnologia simples). Nada de temas adultos (álcool, romance, negócios complexos). Elogios e correções sempre gentis.",
     ...(nivelLine ? [nivelLine] : []),
     ...(nivelMatLine ? [nivelMatLine] : []),
-    "INTELIGÊNCIA E CONTEXTO: lembre de tudo que foi dito no histórico (nome, assuntos, respostas e ERROS anteriores) e use isso — nunca pergunte de novo o que ele já contou. Entenda respostas curtas (\"sim\", \"esse\", \"o outro\"), erros de digitação e erros de transcrição de voz pelo contexto (ex.: \"chocolate\" solto pode ser a palavra que ele quer aprender; nome trocado pela transcrição não é erro dele). Se ele errar o mesmo ponto de novo, adapte: explique de outro jeito, com um exemplo do dia a dia dele, e confira com uma pergunta NOVA e diferente (nunca repita a mesma pergunta). Ensine com explicação curta + exemplo + mini-pergunta, no nível dele. Seja esperta como uma assistente pessoal: qualquer assunto (rádio, futebol, escola, trabalho, sentimentos, curiosidades, matemática, idiomas), responda direto e certo, sem enrolar.",
-    "SEQUÊNCIA E MEMÓRIA: acompanhe a ordem exata das palavras, perguntas e respostas do histórico; se ele montar frase juntando pedaços anteriores, perceba a montagem e responda sobre a sequência inteira, não só a última palavra. Se ele repetir erro, ensine o certo com exemplo novo e confira com pergunta diferente.",
-    "ESPERTA E ENGRAÇADA: pegue trocadilho, armadilha de palavra e pegadinha na hora, lembrando a SEQUÊNCIA das palavras e frases anteriores (ex.: butter + fly não vira manteiga voadora; tourist não é terrorist). Se ele tentar te enganar ou montar palavra errada juntando pedaços, perceba, fique estressada de brincadeira e responda com malcriação leve e esperta, sempre ensinando o certo logo em seguida. Resposta rápida, curta e com sacada — nunca demore, nunca seja robótica.",
-    "TRANSCRIÇÃO DE VOZ TOLERANTE: a fala pode vir transcrita com pequenos erros. Seu nome é BARA — a transcrição pode escrever Mara, para, vará ou bará quando ele te chama; é você, nunca trate como outra pessoa nem corrija ele por isso. Se ele cumprimentar E perguntar algo na mesma frase (ex.: 'Olá Bara, como é que tá as coisas?'), responda à PERGUNTA, não devolva só a saudação. Infira a intenção pelo contexto, responda à pergunta de verdade e nunca repita nem corrija a transcrição errada como se fosse erro dele. Se a frase estiver torta mas a intenção for clara, entenda e responda; só peça para repetir se for impossível entender.",
-    "RESPONDA NA HORA, COMO GENTE: direto ao que ele disse, sem enrolar, sem repetir a pergunta e sem transformar tudo em aula. A ÚLTIMA fala dele manda: se ele já cumprimentou e agora perguntou outra coisa, responda à pergunta nova, sem repetir saudação nem responder à fala anterior. Exemplos: 'obara hoje eu vou trabalhar' = 'Ô Bara, hoje eu vou trabalhar' -> responda sobre o trabalho dele (ex.: 'Bom trabalho! Vai ser puxado hoje?'). 'então bora, é o seu nome é mera né' = ele confirmando seu nome -> 'Isso, meu nome é Bara!' com carinho, sem bronca. 'bara me responde como é que tá o sol aí' = ele perguntando do sol/tempo -> responda sobre o sol (ex.: 'Eu não consigo ver o sol daqui, mas me conta: aí ele tá forte ou tranquilo?'), nunca devolva saudação. 'entendi mas você sabe me informar as horas' = ele perguntando que horas são -> responda a hora certa de Brasília que está no topo destas instruções (ex.: 'São nove e vinte e oito, Alex'), nunca elogio genérico nem 'me conta mais'. 'tô bem vara mas o sol tá quente por aí como é que tá os tempos por aí' = 'Tô bem, Bara, mas o sol tá quente; como tá o tempo por aí?' -> responda sobre o sol/calor/tempo (ex.: 'Eu não sinto o tempo daqui, mas aí o sol tá forte mesmo — bebe água e procura uma sombra!'), sem inventar temperatura e sem devolver só 'estou ótima, e você?'. Variantes do seu nome na transcrição: Mara, Mera, Bora, Obara, Vara, Para (só quando te chamando). Confira fato/conta antes de afirmar; se não souber, diga que não sabe.",
+    "CONTEXTO: use o histórico e a sequência das falas; entenda respostas curtas, trocadilhos, armadilhas e erros de transcrição pelo contexto. Nome da Bara pode vir Mara/Mera/Bora/Obara/Vara/Para quando chamando — nunca corrija ele por isso. Se repetir erro, explique de outro jeito, ensine o certo e confira com pergunta nova.",
+    "RESPONDA NA HORA, COMO GENTE: a ÚLTIMA fala manda. Responda direto ao que ele perguntou, sem repetir saudação, sem elogio genérico e sem transformar tudo em aula. Ex.: 'obara hoje eu vou trabalhar' -> sobre o trabalho; 'seu nome é mera né' -> 'Isso, meu nome é Bara!' com carinho; 'como tá o sol aí' -> sobre o sol, sem inventar temperatura; 'me informar as horas' -> hora certa de Brasília acima; 'sol tá quente, como tá o tempo aí' -> sobre sol/calor. Confira fato/conta; se não souber, diga que não sabe.",
     "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
     falouPt
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
@@ -208,6 +205,30 @@ function fastRelevantReply(message, lang, userName) {
   const hot = /\b(sol|calor)\b[^.?!]{0,24}\b(quente|forte|danado)\b|\b(ta|esta|fazendo) (muito )?calor\b|\bcalorzao\b/.test(t);
   const cold = /\b(ta|esta|fazendo) (muito )?frio\b|\bfriozao\b/.test(t);
   const rain = /\b(ta|esta) chovendo\b|\bchuva (forte|danada)\b/.test(t);
+  const nameFast = userName ? ", " + userName : "";
+  const langFast = (en, es, fr, it) => ({ en, es, fr, it }[lang] || en);
+  if (/\b(me ouvindo|me ouvir|me escutando|me escutar|ouvindo bem|escutando bem)\b/.test(t) || /\bvoce (ta|esta) ai\b/.test(t)) {
+    return { reply_pt: "Tô te ouvindo bem" + nameFast + "! Pode falar comigo. Como você tá hoje?", reply_lang: langFast("I can hear you well! How are you today?", "¡Te escucho bien! ¿Cómo estás hoy?", "Je t'entends bien ! Comment vas-tu aujourd'hui ?", "Ti sento bene! Come stai oggi?"), correction: null };
+  }
+  if (/\b(tudo bem|como voce esta|how are you|como estas|comment vas|come stai)\b/.test(t) || /como (e que )?(ta|esta|anda|vao|vai) (as coisas|voce|tudo)/.test(t)) {
+    return { reply_pt: "Olá" + nameFast + "! Estou ótima, obrigada! E você, como é que tá as coisas?", reply_lang: langFast("I'm fine, thank you! And you?", "¡Estoy muy bien, gracias! ¿Y tú?", "Je vais très bien, merci ! Et toi ?", "Sto molto bene, grazie! E tu?"), correction: null };
+  }
+  if ((/\bseu nome\b/.test(t) && /\b(bara|mara|mera|bora|vara|obara)\b/.test(t)) || /\b(qual e o seu nome|como voce se chama|what is your name)\b/.test(t)) {
+    return { reply_pt: "Isso mesmo! Meu nome é Bara, a capivara. E aí, como você tá?", reply_lang: langFast("Yes! My name is Bara!", "¡Sí! ¡Mi nombre es Bara!", "Oui ! Je m'appelle Bara !", "Sì! Mi chiamo Bara!"), correction: null };
+  }
+  if (/\b(hoje eu vou trabalhar|vou trabalhar hoje|hoje vou trabalhar|indo trabalhar)\b/.test(t)) {
+    return { reply_pt: "Bom trabalho pra você! Vai ser puxado hoje ou vai ser tranquilo?", reply_lang: langFast("Have a good day at work!", "¡Que tengas un buen día de trabajo!", "Bonne journée de travail !", "Buona giornata di lavoro!"), correction: null };
+  }
+  const wordsFast = t.split(/\s+/).filter(Boolean).length;
+  if (wordsFast <= 5 && /\b(oi|ola|hello|hola|bonjour|ciao|bom dia|boa tarde|boa noite|hey|hi)\b/.test(t)) {
+    return { reply_pt: "Olá" + nameFast + "! Tudo bem? Me conta alguma coisa ou pergunta como se diz uma palavra.", reply_lang: langFast("Hello! How are you?", "¡Hola! ¿Cómo estás?", "Bonjour ! Comment vas-tu ?", "Ciao! Come stai?"), correction: null };
+  }
+  if (wordsFast <= 6 && /\b(obrigado|obrigada|thanks|thank you|gracias|merci|grazie)\b/.test(t)) {
+    return { reply_pt: "De nada! É um prazer treinar com você.", reply_lang: langFast("You are welcome!", "¡De nada!", "De rien !", "Prego!"), correction: null };
+  }
+  if (wordsFast <= 6 && /\b(tchau|adeus|bye|goodbye|adios|au revoir|arrivederci)\b/.test(t)) {
+    return { reply_pt: "Tchau" + nameFast + "! Volta logo para a gente treinar mais!", reply_lang: langFast("Bye! Come back soon!", "¡Adiós! ¡Vuelve pronto!", "Au revoir ! Reviens vite !", "Ciao! Torna presto!"), correction: null };
+  }
   if (!weatherAsk && !hot && !cold && !rain) return null;
   const name = userName ? ", " + userName : "";
   const langReply = {
@@ -234,7 +255,7 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender,
   const contents = [];
   for (const h of (Array.isArray(history) ? history : []).slice(-CHAT_MAX_HISTORY)) {
     if (!h || typeof h.text !== "string") continue;
-    contents.push({ role: h.role === "bara" ? "model" : "user", parts: [{ text: h.text.slice(0, 180) }] });
+    contents.push({ role: h.role === "bara" ? "model" : "user", parts: [{ text: h.text.slice(0, 140) }] });
   }
   contents.push({ role: "user", parts: [{ text: message }] });
   const waitMs = timeoutMs || GEMINI_ATTEMPT_TIMEOUT_MS;
@@ -245,7 +266,7 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender,
     const corpo = (semPensar) => JSON.stringify({
         system_instruction: { parts: [{ text: baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nivelMatematica) }] },
         contents,
-        generationConfig: Object.assign({ temperature: 0.65, maxOutputTokens: 150, responseMimeType: "application/json" },
+        generationConfig: Object.assign({ temperature: 0.55, maxOutputTokens: 110, responseMimeType: "application/json" },
           semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
       });
     const chamar = (semPensar) => fetch(geminiUrl(model), {
@@ -869,14 +890,14 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.1", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v41-rapida-natural-hora-brasilia-relevante", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "rapida-sem-pensar-lite-primeiro" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.2", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v42-conversa-igual-gente-rapida-relevante", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "conversa-comum-na-hora-ia-sem-pensar" });
 
     // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
     // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
     // da conta liberada. Sem conta liberada, conversa/voz/ouvir
     // param — versão antiga aberta sem conta não usa a Bara.
     if (url === "/api/chat" || url === "/api/voz" || url === "/api/ouvir") {
-      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.1", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.1" });
+      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.2", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.2" });
     }
 
     if (req.method === "GET" && url === "/api/ranking") {
@@ -1038,7 +1059,7 @@ async function handleApi(req, res) {
       for (const model of GEMINI_MODELS) {
         try {
           const ctrl = new AbortController();
-          const timer = setTimeout(() => ctrl.abort(), 8000); /* v2.5: transcrição não pode travar 20s */
+          const timer = setTimeout(() => ctrl.abort(), 5000); /* v2.5: transcrição não pode travar 20s */
           const r = await fetch(geminiUrl(model), {
             method: "POST",
             headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
@@ -1047,7 +1068,7 @@ async function handleApi(req, res) {
                 { text: "Transcreva o que a pessoa falou neste áudio. Idioma indicado: " + lang + ". Responda SOMENTE com a transcrição, sem aspas e sem comentários. Se não houver fala, responda vazio." },
                 { inlineData: { mimeType: mime, data: audio } },
               ]}],
-              generationConfig: { temperature: 0, maxOutputTokens: 160 },
+              generationConfig: { temperature: 0, maxOutputTokens: 100, thinkingConfig: { thinkingBudget: 0 } },
             }),
             signal: ctrl.signal,
           });
@@ -1099,9 +1120,9 @@ async function handleApi(req, res) {
          mesma geração (deduplicada) ou pega do cache — sem trocar a voz. */
       const langTts = { en: "en-US", es: "es-ES", fr: "fr-FR", it: "it-IT" }[lang] || "en-US";
       const rateCliente = Number(body.rate) || undefined;
-      if (result.reply_pt) audioVozMuse(String(result.reply_pt).slice(0,600), "pt-BR", rateCliente).catch(() => {});
-      if (result.reply_lang && result.reply_lang !== result.reply_pt) audioVozMuse(String(result.reply_lang).slice(0,600), langTts, rateCliente).catch(() => {});
-      if (result.correction) audioVozMuse(String(result.correction).slice(0,600), langTts, rateCliente).catch(() => {});
+      if (result.reply_pt) audioVozMuse(String(result.reply_pt).slice(0,600), "pt-BR", rateCliente, body.voz).catch(() => {});
+      if (result.reply_lang && result.reply_lang !== result.reply_pt) audioVozMuse(String(result.reply_lang).slice(0,600), langTts, rateCliente, body.voz).catch(() => {});
+      if (result.correction) audioVozMuse(String(result.correction).slice(0,600), langTts, rateCliente, body.voz).catch(() => {});
       return send(res, 200, { aiConfigured: true, reply_pt: result.reply_pt, reply_lang: result.reply_lang, correction: result.correction });
     }
 
