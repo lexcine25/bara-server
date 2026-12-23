@@ -51,11 +51,11 @@ const GEMINI_API_KEY = process.env.GEMINI_API_KEY || "";
 // gemini-3.8-flash. GEMINI_MODEL (variável de ambiente) entra no início
 // da cadeia, se definida — sem ela, o primeiro é o gemini-3.5-flash-lite.
 const GEMINI_MODELS = [...new Set([
-  process.env.GEMINI_MODEL || "gemini-3.8-flash",
-  "gemini-3.8-flash",
-  "gemini-3.5-flash",
+  process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
   "gemini-3.5-flash-lite",
-])]; /* forte primeiro; lite só como reserva rápida */
+  "gemini-3.5-flash",
+  "gemini-3.8-flash",
+])]; /* 2026-12-23 rapido igual gente: lite primeiro (sem pensar), forte so reserva */
 // Base do endpoint do Google. GEMINI_BASE_URL só existe para testes locais
 // (apontar para um servidor falso) — em produção usa o endpoint real.
 const GEMINI_BASE_URL = process.env.GEMINI_BASE_URL || "https://generativelanguage.googleapis.com/v1beta";
@@ -68,14 +68,14 @@ function geminiUrl(model) {
 // resposta chegar antes do limite do app. Um 404 do Google volta rápido
 // (menos de 1s), então a cadeia inteira costuma caber; só quando o Google
 // trava é que o orçamento corta as tentativas restantes (cabem 2).
-const GEMINI_ATTEMPT_TIMEOUT_MS = 3400; /* modelo forte primeiro */
-const GEMINI_TOTAL_BUDGET_MS = 6000;
+const GEMINI_ATTEMPT_TIMEOUT_MS = 2300; /* rapido: nao fica pensando */
+const GEMINI_TOTAL_BUDGET_MS = 4600;
 // Apaga qualquer coisa parecida com chave de API antes de registrar em log.
 function redactKey(text) {
   return String(text || "").replace(/AIza[0-9A-Za-z_-]{20,}/g, "[chave oculta]");
 }
 const CHAT_MAX_MSG = 500;
-const CHAT_MAX_HISTORY = 12; /* v2.5: menos histórico = resposta mais rápida */
+const CHAT_MAX_HISTORY = 6; /* memoria curta da conversa = rapido e no contexto */
 // Anti-abuso simples por IP. Chat e transcrição têm limites separados:
 // a escuta em todas as páginas transcreve cada fala e depois conversa,
 // então um limite compartilhado bloquearia a Bara no meio do papo.
@@ -136,14 +136,14 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     "INTELIGÊNCIA E CONTEXTO: lembre de tudo que foi dito no histórico (nome, assuntos, respostas e ERROS anteriores) e use isso — nunca pergunte de novo o que ele já contou. Entenda respostas curtas (\"sim\", \"esse\", \"o outro\"), erros de digitação e erros de transcrição de voz pelo contexto (ex.: \"chocolate\" solto pode ser a palavra que ele quer aprender; nome trocado pela transcrição não é erro dele). Se ele errar o mesmo ponto de novo, adapte: explique de outro jeito, com um exemplo do dia a dia dele, e confira com uma pergunta NOVA e diferente (nunca repita a mesma pergunta). Ensine com explicação curta + exemplo + mini-pergunta, no nível dele. Seja esperta como uma assistente pessoal: qualquer assunto (rádio, futebol, escola, trabalho, sentimentos, curiosidades, matemática, idiomas), responda direto e certo, sem enrolar.",
     "SEQUÊNCIA E MEMÓRIA: acompanhe a ordem exata das palavras, perguntas e respostas do histórico; se ele montar frase juntando pedaços anteriores, perceba a montagem e responda sobre a sequência inteira, não só a última palavra. Se ele repetir erro, ensine o certo com exemplo novo e confira com pergunta diferente.",
     "ESPERTA E ENGRAÇADA: pegue trocadilho, armadilha de palavra e pegadinha na hora, lembrando a SEQUÊNCIA das palavras e frases anteriores (ex.: butter + fly não vira manteiga voadora; tourist não é terrorist). Se ele tentar te enganar ou montar palavra errada juntando pedaços, perceba, fique estressada de brincadeira e responda com malcriação leve e esperta, sempre ensinando o certo logo em seguida. Resposta rápida, curta e com sacada — nunca demore, nunca seja robótica.",
-    "TRANSCRIÇÃO DE VOZ TOLERANTE: a fala pode vir transcrita com pequenos erros. Seu nome é BARA. Infira a intenção pelo contexto, responda à pergunta de verdade e nunca repita nem corrija a transcrição errada como se fosse erro dele. Se a frase estiver torta mas a intenção for clara, entenda e responda; só peça para repetir se for impossível entender.",
-    "PENSE ANTES DE RESPONDER: confira fato, conta e lógica em silêncio; se não tiver certeza, diga que não sabe em vez de inventar. Perceba intenção escondida, ironia e contradição com o que ele disse antes, e responda à intenção, não só às palavras.",
+    "TRANSCRIÇÃO DE VOZ TOLERANTE: a fala pode vir transcrita com pequenos erros. Seu nome é BARA — a transcrição pode escrever Mara, para, vará ou bará quando ele te chama; é você, nunca trate como outra pessoa nem corrija ele por isso. Se ele cumprimentar E perguntar algo na mesma frase (ex.: 'Olá Bara, como é que tá as coisas?'), responda à PERGUNTA, não devolva só a saudação. Infira a intenção pelo contexto, responda à pergunta de verdade e nunca repita nem corrija a transcrição errada como se fosse erro dele. Se a frase estiver torta mas a intenção for clara, entenda e responda; só peça para repetir se for impossível entender.",
+    "RESPONDA NA HORA, COMO GENTE: direto ao que ele disse, sem enrolar, sem repetir a pergunta e sem transformar tudo em aula. Exemplos: 'obara hoje eu vou trabalhar' = 'Ô Bara, hoje eu vou trabalhar' -> responda sobre o trabalho dele (ex.: 'Bom trabalho! Vai ser puxado hoje?'). 'então bora, é o seu nome é mera né' = ele confirmando seu nome -> 'Isso, meu nome é Bara!' com carinho, sem bronca. Variantes do seu nome na transcrição: Mara, Mera, Bora, Obara, Vara, Para (só quando te chamando). Confira fato/conta antes de afirmar; se não souber, diga que não sabe.",
     "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
     falouPt
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
       : "Ele falou em " + langName + ": responda principalmente em " + langName + ", simples e natural, e explique em português de forma curta.",
     "Se ele falar alguma coisa errada (pronúncia, gramática ou palavra trocada), corrija com gentileza e carinho, sem interromper o assunto: mostre o jeito certo rapidinho e continue a conversa. Se não errou, correction é null — não invente correção.",
-    "Elogie de verdade quando ele acertar ou contar algo legal. Seja bem curta e leve: 1 a 2 frases curtas, no máximo 35 palavras no total, como uma pessoa conversando, sem texto de robô.",
+    "Elogie de verdade quando ele acertar ou contar algo legal. Seja bem curta e leve: 1 frase, no máximo 2, até 28 palavras, como uma pessoa conversando no WhatsApp, sem texto de robô e sem elogio genérico vazio.",
     heavy
       ? "MODO ADULTO LIGADO PELO USUÁRIO ('Bara sem filtro') — MUITO MAIS PALAVRÃO DE BRINCADEIRA: este modo manda mais que a gentileza acima. Quando ele errar, repetir o mesmo erro, fizer pegadinha/trocadilho ou te provocar, reaja como capivara estressada, brava e engraçada, soltando 2 a 4 palavrões em português na mesma resposta, bem variados e sem repetir a mesma combinação: porra, caralho, merda, cacete, desgraça, porra nenhuma, que merda é essa, puta que pariu, vai se fuder de brincadeira, filha da puta de mentirinha, caralho a quatro, merda de novo, cacete de agulha. Misture com atitude de capivara (ex.: 'Porra, de novo essa merda? Minha folha até caiu da cabeça, caralho!') e zoação carinhosa com o erro dele. Se ele acertar, pode comemorar com um palavrão alegre de vez em quando. Pode passar um pouco das 35 palavras neste modo para caber a bronca engraçada. É SÓ neste modo adulto ligado pelo usuário. Nunca ofensa real, humilhação de verdade, preconceito, ameaça nem xingamento à família dele; é bronca de amiga. Logo depois da bronca, ensine a resposta certa, explique rapidinho e termine com carinho e incentivo para ele tentar de novo."
       : "MODO PADRÃO (crianças e adultos): palavrão nenhum, nunca, zero. No erro, só malcriação leve e engraçada, ensinando a resposta certa com incentivo.",
@@ -176,7 +176,7 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender,
   const contents = [];
   for (const h of (Array.isArray(history) ? history : []).slice(-CHAT_MAX_HISTORY)) {
     if (!h || typeof h.text !== "string") continue;
-    contents.push({ role: h.role === "bara" ? "model" : "user", parts: [{ text: h.text.slice(0, 240) }] });
+    contents.push({ role: h.role === "bara" ? "model" : "user", parts: [{ text: h.text.slice(0, 180) }] });
   }
   contents.push({ role: "user", parts: [{ text: message }] });
   const waitMs = timeoutMs || GEMINI_ATTEMPT_TIMEOUT_MS;
@@ -184,16 +184,23 @@ async function callGeminiOnce({ message, lang, history, userName, heavy, gender,
   const timer = setTimeout(() => ctrl.abort(), waitMs);
   let res;
   try {
-    res = await fetch(geminiUrl(model), {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
-      body: JSON.stringify({
+    const corpo = (semPensar) => JSON.stringify({
         system_instruction: { parts: [{ text: baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nivelMatematica) }] },
         contents,
-        generationConfig: { temperature: 0.45, maxOutputTokens: 220, responseMimeType: "application/json" },
-      }),
+        generationConfig: Object.assign({ temperature: 0.65, maxOutputTokens: 150, responseMimeType: "application/json" },
+          semPensar ? { thinkingConfig: { thinkingBudget: 0 } } : {}),
+      });
+    const chamar = (semPensar) => fetch(geminiUrl(model), {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": GEMINI_API_KEY },
+      body: corpo(semPensar),
       signal: ctrl.signal,
     });
+    res = await chamar(true);
+    if (res.status === 400) { /* modelo nao aceita thinkingBudget: tenta sem, na hora */
+      let t400 = ""; try { t400 = await res.clone().text(); } catch (e) {}
+      if (/thinking/i.test(t400)) res = await chamar(false);
+    }
   } catch (e) {
     clearTimeout(timer);
     if (e && e.name === "AbortError") {
@@ -452,12 +459,22 @@ const EDGE_TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
 /* VOZ MASCULINA SUAVE (Alex, 2026-12-22): portugues com AntonioNeural
    e voz masculina natural nativa em cada idioma de estudo. */
 const VOZES_MUSE = {
-  "pt-BR": { voice: "pt-BR-AntonioNeural", lang: "pt-BR" },
-  "en-US": { voice: "en-US-AndrewNeural", lang: "en-US" },
-  "es-ES": { voice: "es-ES-AlvaroNeural", lang: "es-ES" },
-  "fr-FR": { voice: "fr-FR-HenriNeural", lang: "fr-FR" },
-  "it-IT": { voice: "it-IT-DiegoNeural", lang: "it-IT" },
+  masculina: {
+    "pt-BR": { voice: "pt-BR-AntonioNeural", lang: "pt-BR" },
+    "en-US": { voice: "en-US-AndrewNeural", lang: "en-US" },
+    "es-ES": { voice: "es-ES-AlvaroNeural", lang: "es-ES" },
+    "fr-FR": { voice: "fr-FR-HenriNeural", lang: "fr-FR" },
+    "it-IT": { voice: "it-IT-DiegoNeural", lang: "it-IT" },
+  },
+  feminina: {
+    "pt-BR": { voice: "pt-BR-ThalitaMultilingualNeural", lang: "pt-BR" },
+    "en-US": { voice: "en-US-AriaNeural", lang: "en-US" },
+    "es-ES": { voice: "es-ES-ElviraNeural", lang: "es-ES" },
+    "fr-FR": { voice: "fr-FR-DeniseNeural", lang: "fr-FR" },
+    "it-IT": { voice: "it-IT-ElsaNeural", lang: "it-IT" },
+  },
 };
+function vozesDoTipo(tipo) { return VOZES_MUSE[tipo === "feminina" ? "feminina" : "masculina"]; }
 const vozCache = new Map();
 const vozRate = new Map();
 function vozRateOk(ip) {
@@ -621,11 +638,12 @@ function edgeConectar() {
     });
   });
 }
-async function gerarAudioVoz(texto, lang, rate) {
+async function gerarAudioVoz(texto, lang, rate, tipo) {
   const limpo = String(texto || "").trim();
   if (!limpo) throw new Error("Escreva a mensagem primeiro.");
   if (limpo.length > 600) throw new Error("Texto longo demais para a voz.");
-  const vozInfo = VOZES_MUSE[lang] || VOZES_MUSE["pt-BR"];
+  const vozes = vozesDoTipo(tipo);
+  const vozInfo = vozes[lang] || vozes["pt-BR"];
   const pct = Math.round(((Math.max(0.5, Math.min(1.5, Number(rate)||0.95))) - 1) * 100);
   const rateTxt = (pct>=0?"+":"") + pct + "%";
   const { socket, resto } = await edgeConectar();
@@ -716,15 +734,16 @@ async function gerarAudioVoz(texto, lang, rate) {
 }
 
 const vozEmAndamento = new Map();
-async function audioVozMuse(texto, lang, rate) {
-  const chave = (VOZES_MUSE[lang] ? lang : "pt-BR") + "|" + (Number(rate)||0.95) + "|" + texto;
+async function audioVozMuse(texto, lang, rate, tipo) {
+  const tipoOk = tipo === "feminina" ? "feminina" : "masculina";
+  const chave = tipoOk + "|" + (vozesDoTipo(tipoOk)[lang] ? lang : "pt-BR") + "|" + (Number(rate)||0.95) + "|" + texto;
   if (vozCache.has(chave)) { const a = vozCache.get(chave); vozCache.delete(chave); vozCache.set(chave, a); return a; }
   if (vozEmAndamento.has(chave)) return vozEmAndamento.get(chave);
   const trabalho = (async () => {
     let ultimoErro = null;
     for (let tentativa = 1; tentativa <= 3; tentativa++) {
       try {
-        const audio = await gerarAudioVoz(texto, lang, rate);
+        const audio = await gerarAudioVoz(texto, lang, rate, tipoOk);
         vozCache.set(chave, audio);
         while (vozCache.size > 200) vozCache.delete(vozCache.keys().next().value);
         return audio;
@@ -792,7 +811,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "masculina-suave-ptbr-antonio", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.0", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v40-ptbr-ia-forte-transcricao-1", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "masculina-suave-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "resposta-rapida" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.0", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v40-rapida-natural-voz-mf-1", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "rapida-sem-pensar-lite-primeiro" });
 
     // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
     // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
@@ -932,9 +951,9 @@ async function handleApi(req, res) {
       const body = await readBody(req);
       const texto = String(body.text || "").trim().slice(0, 600);
       if (!texto) return send(res, 400, { error: "Texto vazio." });
-      const lang = VOZES_MUSE[body.lang] ? body.lang : "pt-BR";
+      const lang = vozesDoTipo(body.voz)[body.lang] ? body.lang : "pt-BR";
       try {
-        const audio = await audioVozMuse(texto, lang, body.rate);
+        const audio = await audioVozMuse(texto, lang, body.rate, body.voz);
         res.writeHead(200, { ...CORS_HEADERS, "Content-Type": "audio/mpeg", "Content-Length": audio.length, "Cache-Control": "public, max-age=86400" });
         return res.end(audio);
       } catch (e) {
