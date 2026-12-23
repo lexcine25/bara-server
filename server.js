@@ -134,7 +134,7 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     ...(nivelLine ? [nivelLine] : []),
     ...(nivelMatLine ? [nivelMatLine] : []),
     "CONTEXTO: use o histórico e a sequência das falas; entenda respostas curtas, trocadilhos, armadilhas e erros de transcrição pelo contexto. Nome da Bara pode vir Mara/Mera/Bora/Obara/Vara/Para quando chamando — nunca corrija ele por isso. Se repetir erro, explique de outro jeito, ensine o certo e confira com pergunta nova.",
-    "RESPONDA NA HORA, COMO GENTE: a ÚLTIMA fala manda. Responda direto ao que ele perguntou, sem repetir saudação, sem elogio genérico e sem transformar tudo em aula. Ex.: 'obara hoje eu vou trabalhar' -> sobre o trabalho; 'seu nome é mera né' -> 'Isso, meu nome é Bara!' com carinho; 'como tá o sol aí' -> sobre o sol, sem inventar temperatura; 'me informar as horas' -> hora certa de Brasília acima; 'sol tá quente, como tá o tempo aí' -> sobre sol/calor. Confira fato/conta; se não souber, diga que não sabe.",
+    "RESPONDA NA HORA, COMO GENTE: a ÚLTIMA fala manda. Responda direto ao que ele perguntou, sem repetir saudação, sem elogio genérico e sem transformar tudo em aula. Ex.: 'obara hoje eu vou trabalhar' -> sobre o trabalho; 'seu nome é mera né' -> 'Isso, meu nome é Bara!' com carinho; 'como tá o sol aí' -> sobre o sol, sem inventar temperatura; 'me informar as horas' -> hora certa de Brasília acima; 'sol tá quente, como tá o tempo aí' -> sobre sol/calor; 'você sabe me informar se o supermercado vai ficar aberto no final de ano' -> diga que não sabe com certeza sem saber qual supermercado, pergunte o nome, nunca invente horário de loja/lugar. Confira fato/conta; se não souber, diga que não sabe.",
     "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
     falouPt
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
@@ -199,6 +199,21 @@ function fastRelevantReply(message, lang, userName) {
       it: "Sono le " + horaTxt + " a Brasilia. Oggi è " + new Intl.DateTimeFormat("it-IT", { timeZone: tz, weekday: "long", day: "numeric", month: "long", year: "numeric" }).format(now) + ".",
     }[lang] || ("It's " + horaTxt + " in Brasília.");
     return { reply_pt: pt, reply_lang: langReplyT, correction: null };
+  }
+  // Supermercado/loja aberto no final de ano/feriado: pergunta nova da
+  // foto do Alex (2026-12-23) ficava "Pensando..." e caía em resposta
+  // sem relação. Horário de lugar é fato local: sem saber QUAL lugar,
+  // a resposta certa e rápida é honesta — não inventa horário.
+  // Vizinho: "como se diz supermercado em inglês" é aula, não horário.
+  const placeAsk = !wordLesson && /\b(supermercado|mercado|loja|farmacia|padaria|shopping|posto de gasolina)\b/.test(t) &&
+    /\b(aberto|aberta|abre|abrir|fecha|fechado|fechada|funciona|funcionar|horario|final de ano|natal|ano novo|feriado|domingo|hoje|amanha)\b/.test(t);
+  if (placeAsk) {
+    const nameP = userName ? ", " + userName : "";
+    return {
+      reply_pt: "Isso eu não sei te dizer com certeza" + nameP + ", porque depende de qual supermercado é. Qual é o nome dele? No final de ano muitos mudam o horário, então vale confirmar antes de ir.",
+      reply_lang: ({ en: "I don't know for sure. Which supermarket is it?", es: "No lo sé con seguridad. ¿Qué supermercado es?", fr: "Je ne sais pas avec certitude. C'est quel supermarché ?", it: "Non lo so con certezza. Quale supermercato è?" }[lang] || "I don't know for sure. Which supermarket is it?"),
+      correction: null,
+    };
   }
   const weatherAsk = /como (e que )?(ta|esta|anda|vai|vao) (o |os |a )?(tempo|tempos|clima|sol|calor|frio|chuva)\b|\b(tempo|tempos|clima|sol|calor|frio|chuva) (ai|por ai)\b|\be o (sol|tempo|clima)\b/.test(t);
   const sunAsk = /como (e que )?(ta|esta|anda|vai) o sol\b|\bsol (ai|por ai)\b|\be o sol\b/.test(t);
@@ -890,14 +905,14 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.2", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v42-conversa-igual-gente-rapida-relevante", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "conversa-comum-na-hora-ia-sem-pensar" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.3", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v43-supermercado-honesto-rapido-relevante", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "conversa-comum-na-hora-ia-sem-pensar" });
 
     // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
     // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
     // da conta liberada. Sem conta liberada, conversa/voz/ouvir
     // param — versão antiga aberta sem conta não usa a Bara.
     if (url === "/api/chat" || url === "/api/voz" || url === "/api/ouvir") {
-      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.2", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.2" });
+      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.3", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.3" });
     }
 
     if (req.method === "GET" && url === "/api/ranking") {
