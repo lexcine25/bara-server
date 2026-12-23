@@ -2776,9 +2776,26 @@ function freeGuidedReply(text){
   var L=LANGS[S.lang];
   var t=norm(text||'');
   var name=(S.user&&S.user.name||'').split(' ')[0];
+  /* 2026-12-23: tempo/calor ANTES da saudação. "tô bem vara mas o sol
+     tá quente por aí como é que tá os tempos por aí" caía no "como tá"
+     da saudação e ela devolvia "Estou ótima, e você?" sem responder
+     sobre o sol/tempo que ele perguntou. */
+  var weatherAsk=/como (e que )?(ta|esta|anda|vai|vao) (o |os )?(tempo|tempos|clima)|\b(tempo|tempos|clima) (ai|por ai)\b/.test(t);
+  var hotTalk=/\b(sol|calor)\b[^.?!]{0,24}\b(quente|forte|danado)\b|\b(ta|esta|fazendo) (muito )?calor\b|\bcalorzao\b/.test(t);
+  var weatherLang={en:["It's hot today! Drink some water, okay?","It's cold today! Keep warm, okay?","It's raining! Take an umbrella, okay?"],es:['¡Hace calor hoy! Toma agua, ¿vale?','¡Hace frío hoy! Abrígate, ¿vale?','¡Está lloviendo! Lleva paraguas, ¿vale?'],fr:["Il fait chaud aujourd'hui ! Bois de l'eau, d'accord ?","Il fait froid aujourd'hui ! Couvre-toi bien, d'accord ?","Il pleut ! Prends un parapluie, d'accord ?"],it:['Oggi fa caldo! Bevi acqua, va bene?','Oggi fa freddo! Copriti bene, va bene?',"Sta piovendo! Prendi l'ombrello, va bene?"]}[S.lang]||["It's hot today! Drink some water, okay?","It's cold today! Keep warm, okay?","It's raining! Take an umbrella, okay?"];
+  if(weatherAsk || hotTalk){
+    return {lang:weatherLang[0], pt:(hotTalk&&weatherAsk?'Tô bem também'+(name?', '+name:'')+'! Eu não sinto o tempo daqui, mas aí o sol tá forte mesmo — bebe água e procura uma sombra. Tá calorzão ou só um solzinho?':hotTalk?'Eita, sol forte aí'+(name?', '+name:'')+'! Bebe água e procura uma sombra. Tá calorzão ou só um solzinho?':'Eu não sinto o tempo daqui'+(name?', '+name:'')+', mas me conta: aí tá sol, calor, frio ou chuva?'), correction:null};
+  }
+  if(/\b(ta|esta|fazendo) (muito )?frio\b|\bfriozao\b/.test(t)){
+    return {lang:weatherLang[1], pt:'Eita, frio aí'+(name?', '+name:'')+'! Se agasalha bem. Tá friozão ou só um ventinho gelado?', correction:null};
+  }
+  if(/\b(ta|esta) chovendo\b|\bchuva (forte|danada)\b/.test(t)){
+    return {lang:weatherLang[2], pt:'Chuva aí'+(name?', '+name:'')+'! Se for sair, leva guarda-chuva. Tá chovendo forte ou só garoando?', correction:null};
+  }
   /* 2026-12-23: "Olá Bara, como é que tá as coisas?" — a pergunta vem
-     ANTES da saudação: ela responde como está, não devolve só "olá". */
-  if(t.indexOf('tudo bem')>=0 || t.indexOf('como voce esta')>=0 || t.indexOf('how are you')>=0 || t.indexOf('como estas')>=0 || t.indexOf('comment vas')>=0 || t.indexOf('come stai')>=0 || /como (e que )?(ta|esta|anda|vao|vai) (as coisas|voce|ai|tudo)/.test(t) || /como (e que )?ta\b/.test(t) || t.indexOf('como vao as coisas')>=0 || t.indexOf('e ai, como')>=0){
+     ANTES da saudação: ela responde como está, não devolve só "olá".
+     Sem o "como tá" solto: "como tá o tempo" é tempo, não saudação. */
+  if(t.indexOf('tudo bem')>=0 || t.indexOf('como voce esta')>=0 || t.indexOf('how are you')>=0 || t.indexOf('como estas')>=0 || t.indexOf('comment vas')>=0 || t.indexOf('come stai')>=0 || /como (e que )?(ta|esta|anda|vao|vai) (as coisas|voce|tudo)/.test(t) || t.indexOf('como vao as coisas')>=0){
     return {lang:FREE_HI[S.lang], pt:'Olá'+(name?', '+name:'')+'! Estou ótima, obrigada! E você, como é que tá as coisas?', correction:null};
   }
   if(/seu nome/.test(t) && /bara/.test(t)){
@@ -2844,7 +2861,7 @@ function freeGuidedReply(text){
   if(/\b(fome|comer|almoco|janta|cafe da manha|comida)\b/.test(t)) return {lang:"Yum! What did you eat?", pt:'Hmm, que delícia! O que você comeu?', correction:null};
   if(/\b(trabalho|trabalhando|servico|cliente)\b/.test(t)) return {lang:"How was work today?", pt:'E como foi o trabalho hoje? Me conta!', correction:null};
   if(/\b(familia|mae|pai|filho|filha|esposa|marido)\b/.test(t)) return {lang:"Family is everything. How are they?", pt:'Família é tudo, né? Como eles estão?', correction:null};
-  if(/\b(calor|frio|chuva|sol|tempo hoje)\b/.test(t)) return {lang:"And how is the weather there?", pt:'E o tempo aí, como está hoje?', correction:null};
+  if(/\b(calor|frio|chuva|sol|tempo hoje)\b/.test(t)) return {lang:"How is the weather there?", pt:'Me conta do tempo aí: tá sol, calor, frio ou chuva?', correction:null};
   if(/\b(como foi seu dia|e voce|e ai|novidades)\b/.test(t)) return {lang:"My day is great now that you're here! And yours?", pt:'Meu dia ficou ótimo agora que você chegou! E o seu, como foi?', correction:null};
   var w3=findVocabWord(t);
   if(w3){
