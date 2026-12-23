@@ -466,7 +466,7 @@ body.tv #stageBubble{font-size:34px;height:150px;min-height:150px;max-height:150
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.1 rápido natural + voz M/F + mic só após entrar + karaoke no ritmo • Olá • 🇺🇸 Inglês (EUA)</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.2 conversa igual gente + voz M/F + mic só após entrar + karaoke no ritmo • Olá • 🇺🇸 Inglês (EUA)</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -1460,7 +1460,7 @@ var RESULT_GRACE_MS = 6000; /* v2.1 corrigida: depois do fim da fala, espera o r
 var PARTIAL_SETTLE_MS = 700; /* rapido 2026-12-23 */ /* espera-completa: fim da fala + 1,6 s p/ resultado final */ /* v2.1 corrigida: depois do fim da fala, se o resultado final não chegar em 0,8 s e existir uma parcial, julga a parcial na hora (era 2,5 s na v1.4 — ele já parou de falar, esperar 2,5 s era o atraso que o Alex via na tela) */
 var PARTIAL_QUIET_MS = 2400; /* espera-completa: 2,4 s de silencio antes de julgar resposta */ /* v2.1 corrigida: nos modos de RESPOSTA (Perguntas, conversa guiada, Frases-armadilha, treino de matemática) a parcial é julgada 1,2 s depois de parar de mudar — era 2 s na v2.1 e 6 s na v1.9, e mesmo assim o Alex relatou atraso no aparelho dele. Se a parcial já contém a resposta esperada, nem isso espera: confirma na hora (maybeFastConfirm). */
 var PARTIAL_QUIET_SOLVE_MS = 2800; /* espera-completa */ /* v2.1 corrigida: no resolver de matemática (ditar o problema, sem resposta esperada) mantém 2 s para não cortar a pausa de quem está pensando no problema */
-var PARTIAL_QUIET_FREE_MS = 1100; /* rapido: 1,1s de silencio, nao 3s */ /* espera-completa: conversa livre 3 s de silencio */ /* v2.1: na conversa livre a frase pode ser longa, então o prazo é maior (4 s) para não cortar no meio — mas sem os 6 s de antes, que pareciam travamento. */
+var PARTIAL_QUIET_FREE_MS = 750; /* rapido: 1,1s de silencio, nao 3s */ /* espera-completa: conversa livre 3 s de silencio */ /* v2.1: na conversa livre a frase pode ser longa, então o prazo é maior (4 s) para não cortar no meio — mas sem os 6 s de antes, que pareciam travamento. */
 var PARTIAL_CAP_MS = 12000; /* espera-completa: teto so seguranca 12 s, nao corta fala longa */ /* v2.1 corrigida — TETO ABSOLUTO nos modos de resposta: no máximo 3,5 s desde a PRIMEIRA parcial não vazia, julga a parcial mais recente, mesmo que o reconhecedor continue mandando parciais (ruído, respiração, eco) e reiniciando o temporizador de silêncio a cada uma — era o caminho que nunca confirmava no aparelho do Alex */
 var ECHO_GUARD_MS = 2200; /* v2.1 (eco): nos primeiros 2,2 s depois de abrir o microfone, palavra solta da pergunta ou a frase da armadilha repetida sao eco da voz dela; depois disso contam como fala dele de verdade */
 var ECHO_WINDOW_MS = ECHO_GUARD_MS;
@@ -1718,7 +1718,7 @@ function ouvirGravandoWeb(t){
       var now=Date.now();
       if(level>0.035){ if(!spokeAt) spokeAt=now; lastLoud=now; t.spoke=true; $('stageLive').textContent='🗣️ Ouvindo você...'; }
       var silenceMs = spokeAt ? (now-lastLoud) : 0;
-      if((spokeAt && silenceMs>((lastLoud-spokeAt)<1500?1400:2400) && now-startedAt>1200) || now-startedAt>20000 || (!spokeAt && now-startedAt>15000)){
+      if((spokeAt && silenceMs>(S.mode==='free'?((lastLoud-spokeAt)<1500?750:1100):((lastLoud-spokeAt)<1500?1400:2400)) && now-startedAt>1200) || now-startedAt>20000 || (!spokeAt && now-startedAt>15000)){
         clearInterval(S.webRecTimer); S.webRecTimer=null;
         try{ if(rec.state!=='inactive') rec.stop(); }catch(e){}
       }
@@ -2751,7 +2751,7 @@ function checkTrap(heard, t){
    continuar — é só falar de novo. Na TV / Fire Stick sem microfone, a
    conversa é digitada (o palco já cai para digitação sozinho). */
 var BARA_API = 'https://bara-server-production-29e04c98.up.railway.app';
-var FREE_AI_TIMEOUT_MS = 6500; /* servidor rapido: teto 4,6s */ /* v2.1 corrigida: 10 s por tentativa (era 15 s) — o servidor já limita a cadeia de modelos a ~10 s no total; esperar 15 s só alongava o "Pensando...". Com 1 retry depois de 1 s, a resposta guiada chega em no máximo ~21 s em vez de ~33 s */
+var FREE_AI_TIMEOUT_MS = 5200; /* servidor rapido: teto 4,6s */ /* v2.1 corrigida: 10 s por tentativa (era 15 s) — o servidor já limita a cadeia de modelos a ~10 s no total; esperar 15 s só alongava o "Pensando...". Com 1 retry depois de 1 s, a resposta guiada chega em no máximo ~21 s em vez de ~33 s */
 /* v1.9 corrigida — o motivo "network" mentia: dizia "Sem internet" mesmo
    com o telefone online (a falha era na chamada ao servidor, não na
    internet do telefone — o Alex mandou a captura). Agora distingue:
@@ -2789,7 +2789,7 @@ function askBaraAIOnce(message, spokenLang){
     /* v1.7 — o histórico vai SEM a mensagem atual: ela já vai no campo
        "message" do pedido — mandar as duas seria repetir a fala do
        usuário duas vezes para a IA. */
-    var payload={message:message, lang:S.lang, nivel:currentLevel(), nivelMatematica:mathLevel(), spokenLang:spokenLang||null, history:(S.freeHistory||[]).slice(0,-1).slice(-4), userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:!!(S.user&&S.user.filter), gender:(S.user&&S.user.gender)||null, rate:S.voiceRate||null};
+    var payload={message:message, lang:S.lang, nivel:currentLevel(), nivelMatematica:mathLevel(), spokenLang:spokenLang||null, history:(S.freeHistory||[]).slice(0,-1).slice(-4), userName:(S.user&&S.user.name||'Alex').split(' ')[0], heavy:!!(S.user&&S.user.filter), gender:(S.user&&S.user.gender)||null, rate:S.voiceRate||null, voz:vozTipoAtual()};
     try{
       fetch(BARA_API+'/api/chat',{method:'POST',headers:baraAuthHeaders(),body:JSON.stringify(payload)})
       .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }).catch(function(){ return {status:r.status, j:null}; }); })
@@ -2882,6 +2882,9 @@ function freeGuidedReply(text){
   /* 2026-12-23: hora/data ANTES de tudo. "entendi mas você sabe me
      informar as horas" caía no genérico "Very good! Keep talking".
      Vizinhos: "como se diz horas" / "o que significa hora" são aula. */
+  if(/\b(ta|esta|consegue|pode|voce ta|voce esta)\b[^.?!]{0,24}\b(me ouvindo|me ouvir|me escutando|me escutar|ouvindo bem|escutando bem)\b/.test(t) || /\bvoce (ta|esta) ai\b/.test(t)){
+    return {lang:'I can hear you well! How are you today?', pt:'Tô te ouvindo bem'+(name?', '+name:'')+'! Pode falar comigo. Como você tá hoje?', correction:null};
+  }
   var wordLesson=/\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t);
   var timeAsk=!wordLesson && (/\bque horas\b/.test(t) || /\bque hora (e|eh|sao)\b/.test(t) || /\bhoras sao\b/.test(t) || /\bhora certa\b/.test(t) || /\b(informar|informa|me fala|me diz|me dizer|dizer|sabe|pode me dizer|consegue me dizer)\b[^.?!]{0,24}\b(as horas|a hora|que horas)\b/.test(t) || /\bwhat time is it\b/.test(t));
   var dateAsk=!wordLesson && (/\bque dia (e|eh) hoje\b/.test(t) || /\bdata de hoje\b/.test(t) || /\bdia da semana\b/.test(t));
@@ -3055,6 +3058,32 @@ function startStudyFromVoice(intent, heard){
   speakParts([[msg2,'pt-BR']]).then(function(){ startMode('ask'); });
 }
 
+/* Conversa comum responde NA HORA, igual gente (Oddi): saudação,
+   "tá me ouvindo?", nome, trabalho, tempo, obrigado, tchau, piada.
+   Só intenções claras e curtas; o resto vai para a IA, para não
+   responder genérico nem fugir da pergunta. */
+function freeInstantReply(text){
+  var t=norm(text||'');
+  var words=t.split(/\s+/).filter(Boolean).length;
+  var narrow =
+    /\b(me ouvindo|me ouvir|me escutando|me escutar|ouvindo bem|escutando bem)\b/.test(t) ||
+    /\bvoce (ta|esta) ai\b/.test(t) ||
+    /\b(tudo bem|como voce esta|how are you|como estas|comment vas|come stai)\b/.test(t) ||
+    /como (e que )?(ta|esta|anda|vao|vai) (as coisas|voce|tudo)/.test(t) ||
+    (words<=5 && /\b(oi|ola|hello|hola|bonjour|ciao|bom dia|boa tarde|boa noite|hey|hi)\b/.test(t)) ||
+    (/\bseu nome\b/.test(t) && /\b(bara|mara|mera|bora|vara|obara)\b/.test(t)) ||
+    /\b(qual e o seu nome|como voce se chama|what is your name)\b/.test(t) ||
+    /\b(hoje eu vou trabalhar|vou trabalhar hoje|hoje vou trabalhar|indo trabalhar)\b/.test(t) ||
+    /como (e que )?(ta|esta|anda|vai|vao) (o |os |a )?(tempo|tempos|clima|sol|calor|frio|chuva)\b/.test(t) ||
+    /\b(tempo|tempos|clima|sol|calor|frio|chuva) (ai|por ai)\b/.test(t) ||
+    /\b(sol|calor)\b[^.?!]{0,24}\b(quente|forte|danado)\b/.test(t) ||
+    (words<=6 && /\b(obrigado|obrigada|thanks|thank you|gracias|merci|grazie|tchau|adeus|bye|goodbye)\b/.test(t)) ||
+    /\b(me conta uma piada|conta uma piada|tell me a joke)\b/.test(t) ||
+    /\b(quantos anos voce tem|how old are you|o que voce esta fazendo|what are you doing)\b/.test(t);
+  if(!narrow) return null;
+  var r=freeGuidedReply(text);
+  return {ok:true, reply_pt:r.pt, reply_lang:r.lang, correction:r.correction||null, instant:true};
+}
 function freeHeard(text, spoken){
   var heard=(text||'').trim();
   if(!heard || !S.waiting || S.mode!=='free') return;
@@ -3081,10 +3110,14 @@ function freeHeard(text, spoken){
   S.freeHistory.push({role:'user', text:heard});
   if(S.freeHistory.length>8) S.freeHistory=S.freeHistory.slice(-8);
   $('stageLive').textContent='🗣️ "'+heard+'"';
-  $('stageStatus').textContent='💭 Pensando...';
-  bubble('Você disse: <b>"'+esc(heard)+'"</b>', 'A Bara está pensando na resposta...');
+  var instant=freeInstantReply(heard);
+  if(instant){ $('stageStatus').textContent='🗣️ Respondendo...'; }
+  else {
+    $('stageStatus').textContent='💭 Pensando...';
+    bubble('Você disse: <b>"'+esc(heard)+'"</b>', 'A Bara está pensando na resposta...');
+  }
   var L=LANGS[S.lang];
-  askBaraAI(heard, spokenLang).then(function(ai){
+  (instant ? Promise.resolve(instant) : askBaraAI(heard, spokenLang)).then(function(ai){
     /* Saiu do modo, pulou ou já começou outra troca: resposta velha não fala. */
     if(!S.waiting || S.mode!=='free' || S.freeSeq!==mySeq) return;
     var r, usedAI=false;
