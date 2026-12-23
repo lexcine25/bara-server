@@ -134,7 +134,7 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     ...(nivelLine ? [nivelLine] : []),
     ...(nivelMatLine ? [nivelMatLine] : []),
     "CONTEXTO: use o histórico e a sequência das falas; entenda respostas curtas, trocadilhos, armadilhas e erros de transcrição pelo contexto. Nome da Bara pode vir Mara/Mera/Bora/Obara/Vara/Para quando chamando — nunca corrija ele por isso. Se repetir erro, explique de outro jeito, ensine o certo e confira com pergunta nova.",
-    "RESPONDA NA HORA, COMO GENTE: a ÚLTIMA fala manda. Responda direto ao que ele perguntou, sem repetir saudação, sem elogio genérico e sem transformar tudo em aula. Ex.: 'obara hoje eu vou trabalhar' -> sobre o trabalho; 'seu nome é mera né' -> 'Isso, meu nome é Bara!' com carinho; 'como tá o sol aí' -> sobre o sol, sem inventar temperatura; 'me informar as horas' -> hora certa de Brasília acima; 'sol tá quente, como tá o tempo aí' -> sobre sol/calor; 'você sabe me informar se o supermercado vai ficar aberto no final de ano' -> diga que não sabe com certeza sem saber qual supermercado, pergunte o nome, nunca invente horário de loja/lugar; se ele responder o nome ('é o supermercado Assaí'), continue o MESMO assunto usando a memória: reconheça o nome, diga que ainda não sabe o horário daquela unidade e pergunte a cidade/bairro — nunca responda genérico nem esqueça a pergunta anterior. Confira fato/conta; se não souber, diga que não sabe.",
+    "RESPONDA NA HORA, COMO GENTE: a ÚLTIMA fala manda. Responda direto ao que ele perguntou, sem repetir saudação, sem elogio genérico e sem transformar tudo em aula. Ex.: 'obara hoje eu vou trabalhar' -> sobre o trabalho; 'seu nome é mera né' -> 'Isso, meu nome é Bara!' com carinho; 'como tá o sol aí' -> sobre o sol, sem inventar temperatura; 'me informar as horas' -> hora certa de Brasília acima; 'sol tá quente, como tá o tempo aí' -> sobre sol/calor; 'você sabe me informar se o supermercado vai ficar aberto no final de ano' -> diga que não sabe com certeza sem saber qual supermercado, pergunte o nome, nunca invente horário de loja/lugar; se ele responder o nome ('é o supermercado Assaí'), continue o MESMO assunto usando a memória: reconheça o nome, diga que ainda não sabe o horário daquela unidade e pergunte a cidade/bairro — nunca responda genérico nem esqueça a pergunta anterior; se ele responder a cidade/bairro mesmo xingando de raiva (ex.: palavrão + 'tá no bairro Laranjeiras Serra Espírito Santo'), ignore o palavrão sem repetir (palavrão só no modo adulto ligado), peça desculpa breve, reconheça o lugar (Assaí de Laranjeiras, Serra/ES) e continue o mesmo assunto sem inventar horário. Confira fato/conta; se não souber, diga que não sabe.",
     "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
     falouPt
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
@@ -215,6 +215,40 @@ function extractPlaceName(message, t, inContext) {
   }
   return null;
 }
+
+// Palavrão/frustração na continuação (foto 2026-12-23): ele respondeu
+// a cidade xingando e a frase longa estourava o limite de palavras da
+// continuação — ela ficava "Pensando..." e caía em "no! Very good".
+// Aqui o palavrão (inclusive censurado c****/p****) é ignorado, o
+// lugar é extraído e ela pede desculpa breve sem xingar de volta.
+function hasProfanity(t) {
+  return /\b(caralho|porra|merda|cacete|desgraca|puta|foda|fuder|buceta|cuzao|viado)\b/.test(t) || /[a-z]\*{2,}/.test(t);
+}
+function extractLocation(message, t) {
+  const raw = String(message || "").replace(/[.!?;:"“”]/g, " ").replace(/\s+/g, " ").trim();
+  const cleanLoc = (x) => String(x || "").replace(/\s+/g, " ").trim()
+    .replace(/\s+(entendeu|viu|ta|tá|ne|né)$/i, "").trim();
+  let m = raw.match(/\bbairro\s+(?:de\s+|do\s+|da\s+)?(.+)$/i);
+  if (m) {
+    let loc = cleanLoc(m[1]);
+    // "Laranjeiras Serra Espírito Santo" -> "Laranjeiras, Serra/ES"
+    loc = loc.replace(/\s+Esp[ií]rito Santo$/i, "/ES").replace(/\s+ES$/i, "/ES");
+    const parts = loc.split(/\s+/);
+    if (parts.length >= 3 && /\/ES$/.test(loc)) loc = parts.slice(0, -2).join(" ") + ", " + parts.slice(-2).join(" ");
+    else if (parts.length >= 2 && !loc.includes(",")) loc = parts[0] + ", " + parts.slice(1).join(" ");
+    if (loc.length >= 2) return "bairro " + loc;
+  }
+  m = raw.match(/\b(?:fica|esta|está|ta|tá)\s+(?:em|na|no)\s+(.+)$/i) || raw.match(/\b(?:em|na|no)\s+([A-ZÀ-Ú][\wÀ-ú]+(?:\s+[A-ZÀ-Ú][\wÀ-ú]+){0,3})$/);
+  if (m) { const loc = cleanLoc(m[1]); if (loc.length >= 2 && !hasProfanity(normalizeChatText(loc))) return loc; }
+  // Resposta curta só com o lugar, tirando palavrão e enchimento.
+  const filler = /^(caralho|porra|merda|cacete|desgraca|puta|velho|falei|ja|com|essa|esse|isso|ta|esta|fica|em|na|no|aqui|bairro|cidade)$/;
+  const words = raw.split(" ").filter((w) => {
+    const nw = normalizeChatText(w).replace(/\*/g, "");
+    return nw.length >= 2 && !filler.test(nw) && !/^[a-z]\*+$/.test(normalizeChatText(w));
+  });
+  if (words.length && words.length <= 5) return cleanLoc(words.join(" "));
+  return null;
+}
 function fastRelevantReply(message, lang, userName, history) {
   const t = normalizeChatText(message);
   // Hora/data: pergunta direta responde na hora com Brasília, sem IA
@@ -255,7 +289,8 @@ function fastRelevantReply(message, lang, userName, history) {
   const histArr = (Array.isArray(history) ? history : []).slice(-6);
   const histText = normalizeChatText(histArr.map((h) => (h && h.text) || "").join("\n"));
   const placeContext = /qual e o nome dele|qual supermercado|depende de qual supermercado|supermercado[^.?!]{0,60}(final de ano|aberto|horario)|(final de ano|aberto|horario)[^.?!]{0,60}supermercado/.test(histText);
-  const cityContext = /em qual cidade ou bairro fica|qual cidade fica|em que cidade fica/.test(histText);
+  const cityContext = /cidade ou bairro|qual cidade|em que cidade|que cidade|qual bairro/.test(histText) ||
+    (/(assai|atacadao|carrefour|supermercado)/.test(histText) && /horario/.test(histText) && /\b(bairro|cidade|serra|espirito santo)\b/.test(t));
   const placeName = wordLesson ? null : extractPlaceName(message, t, placeContext);
   if (!wordLesson && placeName && (placeContext || placeAsk || /\b(supermercado|mercado|loja|farmacia|padaria|shopping)\b/.test(t))) {
     const nameP = userName ? ", " + userName : "";
@@ -265,13 +300,16 @@ function fastRelevantReply(message, lang, userName, history) {
       correction: null,
     };
   }
-  if (!wordLesson && cityContext && t.split(/\s+/).filter(Boolean).length <= 7 && !/\?/.test(String(message || ""))) {
+  if (!wordLesson && cityContext) {
     const prevPlace = extractPlaceName(histArr.map((h) => (h && h.text) || "").join(" "), histText, false) || "supermercado";
-    const city = String(message || "").replace(/[.!?,;:"“”]/g, " ").replace(/\b(fica|é|eh|e|em|na|no|aqui em|aqui na|aqui no)\b/gi, " ").replace(/\s+/g, " ").trim().split(" ").slice(0, 4).join(" ");
-    if (city && normalizeChatText(city).length >= 2) {
+    const city = extractLocation(message, t);
+    const looksLocation = !!city && (/\b(bairro|cidade|fica|serra|espirito santo)\b/.test(t) || t.split(/\s+/).filter(Boolean).length <= 9);
+    if (city && looksLocation) {
       const nameP = userName ? ", " + userName : "";
+      const sorry = hasProfanity(t) ? "Ouvi sim" + nameP + ", desculpa a demora. " : "Entendi" + nameP + ": ";
+      const searchLoc = city.replace(/^bairro\s+/i, "").replace(/,/g, "").replace(/\/ES\b/g, "ES");
       return {
-        reply_pt: "Entendi" + nameP + ": o " + prevPlace + " de " + city + ". Eu não tenho o horário confirmado dessa unidade aqui, então não vou inventar. Procura por \"" + prevPlace + " " + city + " horário final de ano\" ou liga pra unidade antes de ir, tá?",
+        reply_pt: sorry + "é o " + prevPlace + (city.startsWith("bairro ") ? " do " : " de ") + city + ". Eu não tenho o horário confirmado dessa unidade aqui, então não vou inventar. Procura por \"" + prevPlace + " " + searchLoc + " horário final de ano\" ou liga pra unidade antes de ir, tá?",
         reply_lang: ({ en: "Got it: the " + prevPlace + " in " + city + ". I don't have that store's confirmed holiday hours, so please check before you go.", es: "Entendido: el " + prevPlace + " de " + city + ". No tengo el horario confirmado de esa tienda, confirma antes de ir.", fr: "Compris : le " + prevPlace + " de " + city + ". Je n'ai pas les horaires confirmés de ce magasin, vérifie avant d'y aller.", it: "Capito: il " + prevPlace + " di " + city + ". Non ho gli orari confermati di quel negozio, controlla prima di andare." }[lang] || ("Got it: the " + prevPlace + " in " + city + ".")),
         correction: null,
       };
@@ -313,6 +351,9 @@ function fastRelevantReply(message, lang, userName, history) {
   }
   if (wordsFast <= 6 && /\b(tchau|adeus|bye|goodbye|adios|au revoir|arrivederci)\b/.test(t)) {
     return { reply_pt: "Tchau" + nameFast + "! Volta logo para a gente treinar mais!", reply_lang: langFast("Bye! Come back soon!", "¡Adiós! ¡Vuelve pronto!", "Au revoir ! Reviens vite !", "Ciao! Torna presto!"), correction: null };
+  }
+  if (hasProfanity(t) && /\b(nao entende|nao escuta|nao ouve|nao responde|surda|burra|merda nenhuma|porra nenhuma)\b/.test(t)) {
+    return { reply_pt: "Ouvi sim" + nameFast + ", desculpa. Me fala de novo do seu jeito que eu respondo certo, sem enrolar.", reply_lang: langFast("I heard you, sorry! Tell me again and I will answer right.", "¡Te escuché, perdón! Dime de nuevo y te respondo bien.", "Je t'ai entendu, pardon ! Redis-moi et je répondrai bien.", "Ti ho sentito, scusa! Dimmi di nuovo e ti rispondo bene."), correction: null };
   }
   if (!weatherAsk && !hot && !cold && !rain) return null;
   const name = userName ? ", " + userName : "";
@@ -975,14 +1016,14 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.4", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v44-memoria-assai-supermercado-rapido-honesto", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "conversa-comum-na-hora-ia-sem-pensar" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.5", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v45-localizacao-assai-com-palavrao-rapido", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "conversa-comum-na-hora-ia-sem-pensar" });
 
     // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
     // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
     // da conta liberada. Sem conta liberada, conversa/voz/ouvir
     // param — versão antiga aberta sem conta não usa a Bara.
     if (url === "/api/chat" || url === "/api/voz" || url === "/api/ouvir") {
-      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.4", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.4" });
+      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.5", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.5" });
     }
 
     if (req.method === "GET" && url === "/api/ranking") {
