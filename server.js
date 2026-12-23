@@ -134,7 +134,7 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     ...(nivelLine ? [nivelLine] : []),
     ...(nivelMatLine ? [nivelMatLine] : []),
     "CONTEXTO: use o histórico e a sequência das falas; entenda respostas curtas, trocadilhos, armadilhas e erros de transcrição pelo contexto. Nome da Bara pode vir Mara/Mera/Bora/Obara/Vara/Para quando chamando — nunca corrija ele por isso. Se repetir erro, explique de outro jeito, ensine o certo e confira com pergunta nova.",
-    "RESPONDA NA HORA, COMO GENTE: a ÚLTIMA fala manda. Responda direto ao que ele perguntou, sem repetir saudação, sem elogio genérico e sem transformar tudo em aula. Ex.: 'obara hoje eu vou trabalhar' -> sobre o trabalho; 'seu nome é mera né' -> 'Isso, meu nome é Bara!' com carinho; 'como tá o sol aí' -> sobre o sol, sem inventar temperatura; 'me informar as horas' -> hora certa de Brasília acima; 'sol tá quente, como tá o tempo aí' -> sobre sol/calor; 'você sabe me informar se o supermercado vai ficar aberto no final de ano' -> diga que não sabe com certeza sem saber qual supermercado, pergunte o nome, nunca invente horário de loja/lugar; se ele responder o nome ('é o supermercado Assaí'), continue o MESMO assunto usando a memória: reconheça o nome, diga que ainda não sabe o horário daquela unidade e pergunte a cidade/bairro — nunca responda genérico nem esqueça a pergunta anterior; se ele responder a cidade/bairro mesmo xingando de raiva (ex.: palavrão + 'tá no bairro Laranjeiras Serra Espírito Santo'), ignore o palavrão sem repetir (palavrão só no modo adulto ligado), peça desculpa breve, reconheça o lugar (Assaí de Laranjeiras, Serra/ES) e continue o mesmo assunto sem inventar horário. Confira fato/conta; se não souber, diga que não sabe.",
+    "RESPONDA NA HORA, COMO GENTE: a ÚLTIMA fala manda. Responda direto ao que ele perguntou, sem repetir saudação, sem elogio genérico e sem transformar tudo em aula. Ex.: 'obara hoje eu vou trabalhar' -> sobre o trabalho; 'seu nome é mera né' -> 'Isso, meu nome é Bara!' com carinho; 'como tá o sol aí' -> sobre o sol, sem inventar temperatura; 'me informar as horas' -> hora certa de Brasília acima; 'sol tá quente, como tá o tempo aí' -> sobre sol/calor; 'você sabe me informar se o supermercado vai ficar aberto no final de ano' -> diga que não sabe com certeza sem saber qual supermercado, pergunte o nome, nunca invente horário de loja/lugar; se ele responder o nome ('é o supermercado Assaí'), continue o MESMO assunto usando a memória: reconheça o nome, diga que ainda não sabe o horário daquela unidade e pergunte a cidade/bairro — nunca responda genérico nem esqueça a pergunta anterior; se ele responder a cidade/bairro mesmo xingando de raiva (ex.: palavrão + 'tá no bairro Laranjeiras Serra Espírito Santo'), ignore o palavrão sem repetir (palavrão só no modo adulto ligado), peça desculpa breve, reconheça o lugar (Assaí de Laranjeiras, Serra/ES) e continue o mesmo assunto sem inventar horário. Confira fato/conta; se não souber, diga que não sabe. Se ele disser que você travou, te chamar de burra ou reclamar que não entende/responde, reconheça o erro dele na hora, peça desculpa breve, não repita palavrão no modo padrão, não responda 'Very good/Tell me more/me conta mais' e retome o assunto ou peça a pergunta de novo para responder certo.",
     "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
     falouPt
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
@@ -199,7 +199,7 @@ function extractPlaceName(message, t, inContext) {
   }
   const clean = (s) => String(s || "").replace(/[.!?,;:"“”]/g, " ").replace(/\s+/g, " ").trim()
     .split(" ").filter(Boolean)
-    .filter((w) => !/^(vai|abre|abrir|aberto|aberta|fecha|fechado|funciona|horario|final|natal|feriado|hoje|amanha|domingo)$/i.test(normalizeChatText(w)))
+    .filter((w) => !/^(vai|ficar|fica|abre|abrir|aberto|aberta|fecha|fechado|funciona|horario|final|natal|feriado|hoje|amanha|domingo|no|na|de|do|da|o|a|se|que|em|ano|novo)$/i.test(normalizeChatText(w)))
     .slice(0, 3).join(" ");
   let m = String(message || "").match(/\b(?:supermercado|mercado|loja|farmacia|farmácia|padaria|shopping)\s+(?:é\s+|eh\s+|e\s+)?(?:o\s+|a\s+)?(.+)$/i);
   if (m) { const n = clean(m[1]); if (n && normalizeChatText(n).length >= 2) return n; }
@@ -255,6 +255,34 @@ function fastRelevantReply(message, lang, userName, history) {
   // e sem elogio genérico. Vizinhos: "como se diz horas em inglês" e
   // "o que significa hora" são aula de palavra, não pedido da hora.
   const wordLesson = /\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t);
+  // Travou / burra / frustração (fotos 2026-12-23 10:29-10:30):
+  // "p**** eu acho que você é burra mais do que eu" recebia desculpa
+  // genérica e "p**** travou" nem era reconhecido: ficava "Pensando..."
+  // e caía em "Very good! Keep talking to me!". Agora responde na hora,
+  // reconhecendo o que ele disse, sem palavrão de volta no padrão.
+  // Vizinho: "como se diz burro/travou em inglês" é aula; frase com
+  // bairro/cidade continua sendo a continuação do lugar (v4.5).
+  if (wordLesson && /\b(burro|burra|travou|supermercado)\b/.test(t)) {
+    const w = /supermercado/.test(t) ? { pt: "supermercado", en: "supermarket", es: "supermercado", fr: "supermarché", it: "supermercato" }
+      : /travou/.test(t) ? { pt: "travou", en: "it froze", es: "se trabó", fr: "ça s'est figé", it: "si è bloccato" }
+      : { pt: "burro", en: "donkey", es: "burro", fr: "âne", it: "asino" };
+    const word = w[lang] || w.en;
+    return { reply_pt: "\"" + w.pt + "\" em " + ({ en: "inglês", es: "espanhol", fr: "francês", it: "italiano" }[lang] || "inglês") + " é \"" + word + "\".", reply_lang: word + "!", correction: word };
+  }
+  const histEarly = normalizeChatText((Array.isArray(history) ? history : []).slice(-6).map((x) => (x && x.text) || "").join("\n"));
+  const nameEarly = userName ? ", " + userName : "";
+  const langEarly = (en, es, fr, it) => ({ en, es, fr, it }[lang] || en);
+  const hasLocationPhrase = /\b(bairro|cidade|fica em|fica na|fica no|serra|espirito santo)\b/.test(t);
+  if (!wordLesson && !hasLocationPhrase && /\b(travou|travando|congelou|congelando|parou de responder|nao respondeu|demorou demais|ta demorando|esta demorando)\b/.test(t)) {
+    const resume = /assai|supermercado/.test(histEarly) ? " A gente tava falando do supermercado — me fala de novo onde a gente parou que eu continuo certo." : " Me fala de novo o que você ia dizer que eu respondo na hora.";
+    return { reply_pt: "Desculpa" + nameEarly + ", travei mesmo. Já voltei e tô te ouvindo." + resume, reply_lang: langEarly("Sorry, I froze! I'm back and listening. Tell me again?", "¡Perdón, me trabé! Ya volví y te escucho. ¿Me lo dices de nuevo?", "Pardon, je me suis figée ! Je suis de retour et je t'écoute. Tu me redis ?", "Scusa, mi sono bloccata! Sono tornata e ti ascolto. Me lo ridici?"), correction: null };
+  }
+  if (!wordLesson && !hasLocationPhrase && (/\b(burra|burro|idiota|inutil|surda)\b/.test(t) || /\b(nao entende nada|nao entende|nao escuta|nao ouve|nao responde|sem condicao|nao tem condicao|merda nenhuma|porra nenhuma)\b/.test(t))) {
+    if (/burr[ao] (mais )?do que eu|mais burr[ao] do que eu/.test(t)) {
+      return { reply_pt: "Que nada" + nameEarly + ", você não é burro não — quem errou e travou fui eu. Desculpa. Me faz a pergunta de novo que eu respondo certo agora, sem enrolar.", reply_lang: langEarly("No way, you're not dumb — I was the one who froze. Sorry! Ask me again and I'll answer right.", "¡Qué va, tú no eres tonto! Fui yo la que se trabó. Perdón, pregúntame de nuevo.", "Mais non, tu n'es pas bête ! C'est moi qui me suis figée. Pardon, redemande-moi.", "Ma no, non sei stupido! Sono io che mi sono bloccata. Scusa, chiedimi di nuovo."), correction: null };
+    }
+    return { reply_pt: "Desculpa" + nameEarly + ", fui mal nessa resposta mesmo. Não vou enrolar nem responder genérico: me pergunta de novo do seu jeito que eu respondo direto e certo.", reply_lang: langEarly("Sorry, that answer was bad. Ask me again and I'll answer straight.", "Perdón, esa respuesta fue mala. Pregúntame de nuevo y te respondo directo.", "Pardon, cette réponse était mauvaise. Redemande-moi et je répondrai directement.", "Scusa, quella risposta era sbagliata. Chiedimi di nuovo e ti rispondo diretto."), correction: null };
+  }
   const timeAsk = !wordLesson && (/\bque horas\b/.test(t) || /\bque hora (e|eh|sao)\b/.test(t) || /\bhoras sao\b/.test(t) || /\bhora certa\b/.test(t) || /\b(informar|informa|me fala|me diz|me dizer|dizer|sabe|pode me dizer|consegue me dizer)\b[^.?!]{0,24}\b(as horas|a hora|que horas)\b/.test(t) || /\bwhat time is it\b/.test(t));
   const dateAsk = !wordLesson && (/\bque dia (e|eh) hoje\b/.test(t) || /\bdata de hoje\b/.test(t) || /\bdia da semana\b/.test(t) || /\bque dia da semana\b/.test(t));
   if (timeAsk || dateAsk) {
@@ -351,9 +379,6 @@ function fastRelevantReply(message, lang, userName, history) {
   }
   if (wordsFast <= 6 && /\b(tchau|adeus|bye|goodbye|adios|au revoir|arrivederci)\b/.test(t)) {
     return { reply_pt: "Tchau" + nameFast + "! Volta logo para a gente treinar mais!", reply_lang: langFast("Bye! Come back soon!", "¡Adiós! ¡Vuelve pronto!", "Au revoir ! Reviens vite !", "Ciao! Torna presto!"), correction: null };
-  }
-  if (hasProfanity(t) && /\b(nao entende|nao escuta|nao ouve|nao responde|surda|burra|merda nenhuma|porra nenhuma)\b/.test(t)) {
-    return { reply_pt: "Ouvi sim" + nameFast + ", desculpa. Me fala de novo do seu jeito que eu respondo certo, sem enrolar.", reply_lang: langFast("I heard you, sorry! Tell me again and I will answer right.", "¡Te escuché, perdón! Dime de nuevo y te respondo bien.", "Je t'ai entendu, pardon ! Redis-moi et je répondrai bien.", "Ti ho sentito, scusa! Dimmi di nuovo e ti rispondo bene."), correction: null };
   }
   if (!weatherAsk && !hot && !cold && !rain) return null;
   const name = userName ? ", " + userName : "";
@@ -1016,14 +1041,14 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.5", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v45-localizacao-assai-com-palavrao-rapido", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "conversa-comum-na-hora-ia-sem-pensar" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.6", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v46-travou-burra-sem-generico-rapido", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "conversa-comum-na-hora-ia-sem-pensar" });
 
     // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
     // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
     // da conta liberada. Sem conta liberada, conversa/voz/ouvir
     // param — versão antiga aberta sem conta não usa a Bara.
     if (url === "/api/chat" || url === "/api/voz" || url === "/api/ouvir") {
-      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.5", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.5" });
+      if (!authEmail(req)) return send(res, 401, { error: "Entre com sua conta liberada para usar a Bara. Se ainda não tem a nova, baixe aqui: https://radiooliveira2015.com.br/Bara.apk?v=4.6", conta_necessaria: true, download: "https://radiooliveira2015.com.br/Bara.apk?v=4.6" });
     }
 
     if (req.method === "GET" && url === "/api/ranking") {
@@ -1241,6 +1266,16 @@ async function handleApi(req, res) {
       if (result.error === "notfound") return send(res, 502, { error: "Os modelos de IA tentados não foram encontrados pelo Google. Tenta de novo, e se continuar, avisa para conferir os modelos no servidor." });
       if (result.error === "busy") return send(res, 502, { error: "A IA da Bara atingiu o limite de uso gratuito agora — espera um pouquinho e tenta de novo." });
       if (result.error) return send(res, 502, { error: "O Google devolveu um erro agora — tenta de novo daqui a pouco. Se continuar, confere o log do servidor no Railway (Deployments > Logs)." });
+      /* Genérico da IA nunca vai para a tela: "Very good/Tell me more/
+         me conta mais" como resposta a pergunta/frustração era o erro
+         das fotos. Troca por desculpa honesta e específica. */
+      const genericAi = /very good|keep talking|tell me more|me conta mais|legal! me conta|que interessante! me conta/i.test(String(result.reply_pt || "") + " " + String(result.reply_lang || ""));
+      const askedSomething = /\?|\b(qual|quais|quando|onde|quem|por ?que|como|quanto|quantos|sabe|travou|burra|burro)\b/.test(normalizeChatText(message));
+      if (genericAi && askedSomething) {
+        result.reply_pt = "Desculpa, " + userName + ", não consegui responder isso direito agora e não vou fingir com elogio genérico. Me fala de novo de outro jeito que eu respondo certo.";
+        result.reply_lang = { en: "Sorry, I couldn't answer that right. Tell me again another way?", es: "Perdón, no pude responder eso bien. ¿Me lo dices de otra forma?", fr: "Pardon, je n'ai pas bien répondu. Tu me le redis autrement ?", it: "Scusa, non ho risposto bene. Me lo ridici in un altro modo?" }[lang] || "Sorry, I couldn't answer that right. Tell me again another way?";
+        result.correction = null;
+      }
       /* v2.5 velocidade: já começa a gerar a voz fixa da resposta enquanto
          ela viaja para o celular; quando o app pedir /api/voz, entra na
          mesma geração (deduplicada) ou pega do cache — sem trocar a voz. */
