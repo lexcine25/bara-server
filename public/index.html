@@ -466,7 +466,7 @@ body.tv #stageBubble{font-size:34px;height:150px;min-height:150px;max-height:150
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.2 conversa igual gente + voz M/F + mic só após entrar + karaoke no ritmo • Olá • 🇺🇸 Inglês (EUA)</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.3 supermercado honesto rápido + conversa igual gente + voz M/F + mic só após entrar + karaoke no ritmo • Olá • 🇺🇸 Inglês (EUA)</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -2825,16 +2825,20 @@ var FREE_BYE = {en:'Bye! Come back soon, we still have a lot to practice!', es:'
 var FREE_GENERIC = {en:'Very good! Keep talking to me!', es:'¡Muy bien! ¡Sigue hablando conmigo!', fr:'Très bien ! Continue à parler avec moi !', it:'Molto bene! Continua a parlare con me!'};
 function findVocabWord(t){
   /* procura uma palavra conhecida do banco no texto falado (nos dois sentidos);
-     v3.0: primeiro no banco do nivel atual, depois nos outros niveis */
+     v3.0: primeiro no banco do nivel atual, depois nos outros niveis.
+     2026-12-23: palavra INTEIRA, nunca pedaço de outra — "final de ano"
+     casava o "no" dentro de "ano" e ela respondia 'no significa não'
+     para a pergunta do supermercado. */
   var nivel=currentLevel();
   var bank=(VOCAB_NIVEL[S.lang][nivel]||[]).concat(VOCAB[S.lang]||[]);
-  var nt=norm(t);
+  var nt=' '+norm(t)+' ';
+  function whole(w){ var nw=norm(w); return nw && nt.indexOf(' '+nw+' ')>=0; }
   for(var i=0;i<bank.length;i++){
     var v=bank[i];
-    if(nt.indexOf(norm(v[0]))>=0) return {word:v[0], pt:v[1]};
-    if(nt.indexOf(norm(v[1]))>=0) return {word:v[0], pt:v[1]};
+    if(whole(v[0])) return {word:v[0], pt:v[1]};
+    if(whole(v[1])) return {word:v[0], pt:v[1]};
     var acc=v[2]||[];
-    for(var j=0;j<acc.length;j++){ if(nt.indexOf(norm(acc[j]))>=0) return {word:v[0], pt:v[1]}; }
+    for(var j=0;j<acc.length;j++){ if(whole(acc[j])) return {word:v[0], pt:v[1]}; }
   }
   return null;
 }
@@ -2898,6 +2902,12 @@ function freeGuidedReply(text){
     var ptT=timeAsk?('São '+hhT+' horas'+(mmT?' e '+mmT+(mmT===1?' minuto':' minutos'):' em ponto')+(name?', '+name:'')+', horário de Brasília. Hoje é '+dataT+'.'):('Hoje é '+dataT+(name?', '+name:'')+'. Agora são '+horaT+' em Brasília.');
     var langT=({en:"It's "+horaT+" in Brasília.",es:'Son las '+horaT+' en Brasilia.',fr:'Il est '+horaT+' à Brasília.',it:'Sono le '+horaT+' a Brasilia.'}[S.lang]||("It's "+horaT+" in Brasília."));
     return {lang:langT, pt:ptT, correction:null};
+  }
+  /* 2026-12-23: supermercado aberto no final de ano — horário de lugar
+     ela não sabe sem saber qual é; responde honesto na hora, sem
+     inventar e sem cair no genérico. Aula de palavra fica de fora. */
+  if(!wordLesson && /\b(supermercado|mercado|loja|farmacia|padaria|shopping|posto de gasolina)\b/.test(t) && /\b(aberto|aberta|abre|abrir|fecha|fechado|fechada|funciona|funcionar|horario|final de ano|natal|ano novo|feriado|domingo|hoje|amanha)\b/.test(t)){
+    return {lang:({en:"I don't know for sure. Which supermarket is it?",es:'No lo sé con seguridad. ¿Qué supermercado es?',fr:"Je ne sais pas avec certitude. C'est quel supermarché ?",it:'Non lo so con certezza. Quale supermercato è?'}[S.lang]||"I don't know for sure. Which supermarket is it?"), pt:'Isso eu não sei te dizer com certeza'+(name?', '+name:'')+', porque depende de qual supermercado é. Qual é o nome dele? No final de ano muitos mudam o horário, então vale confirmar antes de ir.', correction:null};
   }
   var weatherAsk=/como (e que )?(ta|esta|anda|vai|vao) (o |os |a )?(tempo|tempos|clima|sol|calor|frio|chuva)\b|\b(tempo|tempos|clima|sol|calor|frio|chuva) (ai|por ai)\b|\be o (sol|tempo|clima)\b/.test(t);
   var sunAsk=/como (e que )?(ta|esta|anda|vai) o sol\b|\bsol (ai|por ai)\b|\be o sol\b/.test(t);
@@ -2983,6 +2993,16 @@ function freeGuidedReply(text){
   if(/\b(familia|mae|pai|filho|filha|esposa|marido)\b/.test(t)) return {lang:"Family is everything. How are they?", pt:'Família é tudo, né? Como eles estão?', correction:null};
   if(/\b(calor|frio|chuva|sol|tempo hoje)\b/.test(t)) return {lang:"How is the weather there?", pt:'Me conta do tempo aí: tá sol, calor, frio ou chuva?', correction:null};
   if(/\b(como foi seu dia|e voce|e ai|novidades)\b/.test(t)) return {lang:"My day is great now that you're here! And yours?", pt:'Meu dia ficou ótimo agora que você chegou! E o seu, como foi?', correction:null};
+  if(wordLesson && /\b(supermercado|supermarket)\b/.test(t)){
+    var superWord={en:'supermarket',es:'supermercado',fr:'supermarché',it:'supermercato'}[S.lang]||'supermarket';
+    return {lang:superWord+'!', pt:'"Supermercado" em '+L.name+' é "'+superWord+'".', correction:superWord};
+  }
+  /* Pergunta nova que o guiado não sabe: honesto, nunca elogio genérico
+     fingindo resposta (foto do supermercado, 2026-12-23). A IA tenta
+     primeiro; isto é só o reserva quando ela falha/demora. */
+  if(/\b(voce sabe|sabe me informar|sabe me dizer|qual|quais|quando|onde|quem|por que|porque|como|quanto|quantos|quantas|vai ficar|vai estar|esta aberto|ta aberto)\b/.test(t)){
+    return {lang:({en:"I don't know that for sure. Tell me a little more?",es:'Eso no lo sé con seguridad. ¿Me cuentas un poco más?',fr:"Je ne sais pas ça avec certitude. Tu m'en dis un peu plus ?",it:'Questo non lo so con certezza. Mi racconti un po\' di più?'}[S.lang]||"I don't know that for sure. Tell me a little more?"), pt:'Isso eu não sei te dizer com certeza'+(name?', '+name:'')+', e não quero te passar informação errada. Me conta um pouquinho mais?', correction:null};
+  }
   var w3=findVocabWord(t);
   if(w3){
     return {lang:w3.word+'! Very good!', pt:'Boa! "'+w3.word+'" significa "'+w3.pt+'" em português. Continua!', correction:null};
@@ -3079,7 +3099,8 @@ function freeInstantReply(text){
     /\b(sol|calor)\b[^.?!]{0,24}\b(quente|forte|danado)\b/.test(t) ||
     (words<=6 && /\b(obrigado|obrigada|thanks|thank you|gracias|merci|grazie|tchau|adeus|bye|goodbye)\b/.test(t)) ||
     /\b(me conta uma piada|conta uma piada|tell me a joke)\b/.test(t) ||
-    /\b(quantos anos voce tem|how old are you|o que voce esta fazendo|what are you doing)\b/.test(t);
+    /\b(quantos anos voce tem|how old are you|o que voce esta fazendo|what are you doing)\b/.test(t) ||
+    (!/\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t) && /\b(supermercado|mercado|loja|farmacia|padaria|shopping)\b/.test(t) && /\b(aberto|aberta|abre|abrir|fecha|fechado|funciona|horario|final de ano|natal|ano novo|feriado|domingo|hoje|amanha)\b/.test(t));
   if(!narrow) return null;
   var r=freeGuidedReply(text);
   return {ok:true, reply_pt:r.pt, reply_lang:r.lang, correction:r.correction||null, instant:true};
