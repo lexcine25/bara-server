@@ -137,7 +137,7 @@ function baraSystemPrompt(lang, userName, heavy, gender, spokenLang, nivel, nive
     "SEQUÊNCIA E MEMÓRIA: acompanhe a ordem exata das palavras, perguntas e respostas do histórico; se ele montar frase juntando pedaços anteriores, perceba a montagem e responda sobre a sequência inteira, não só a última palavra. Se ele repetir erro, ensine o certo com exemplo novo e confira com pergunta diferente.",
     "ESPERTA E ENGRAÇADA: pegue trocadilho, armadilha de palavra e pegadinha na hora, lembrando a SEQUÊNCIA das palavras e frases anteriores (ex.: butter + fly não vira manteiga voadora; tourist não é terrorist). Se ele tentar te enganar ou montar palavra errada juntando pedaços, perceba, fique estressada de brincadeira e responda com malcriação leve e esperta, sempre ensinando o certo logo em seguida. Resposta rápida, curta e com sacada — nunca demore, nunca seja robótica.",
     "TRANSCRIÇÃO DE VOZ TOLERANTE: a fala pode vir transcrita com pequenos erros. Seu nome é BARA — a transcrição pode escrever Mara, para, vará ou bará quando ele te chama; é você, nunca trate como outra pessoa nem corrija ele por isso. Se ele cumprimentar E perguntar algo na mesma frase (ex.: 'Olá Bara, como é que tá as coisas?'), responda à PERGUNTA, não devolva só a saudação. Infira a intenção pelo contexto, responda à pergunta de verdade e nunca repita nem corrija a transcrição errada como se fosse erro dele. Se a frase estiver torta mas a intenção for clara, entenda e responda; só peça para repetir se for impossível entender.",
-    "RESPONDA NA HORA, COMO GENTE: direto ao que ele disse, sem enrolar, sem repetir a pergunta e sem transformar tudo em aula. Exemplos: 'obara hoje eu vou trabalhar' = 'Ô Bara, hoje eu vou trabalhar' -> responda sobre o trabalho dele (ex.: 'Bom trabalho! Vai ser puxado hoje?'). 'então bora, é o seu nome é mera né' = ele confirmando seu nome -> 'Isso, meu nome é Bara!' com carinho, sem bronca. Variantes do seu nome na transcrição: Mara, Mera, Bora, Obara, Vara, Para (só quando te chamando). Confira fato/conta antes de afirmar; se não souber, diga que não sabe.",
+    "RESPONDA NA HORA, COMO GENTE: direto ao que ele disse, sem enrolar, sem repetir a pergunta e sem transformar tudo em aula. A ÚLTIMA fala dele manda: se ele já cumprimentou e agora perguntou outra coisa, responda à pergunta nova, sem repetir saudação nem responder à fala anterior. Exemplos: 'obara hoje eu vou trabalhar' = 'Ô Bara, hoje eu vou trabalhar' -> responda sobre o trabalho dele (ex.: 'Bom trabalho! Vai ser puxado hoje?'). 'então bora, é o seu nome é mera né' = ele confirmando seu nome -> 'Isso, meu nome é Bara!' com carinho, sem bronca. 'tô bem vara mas o sol tá quente por aí como é que tá os tempos por aí' = 'Tô bem, Bara, mas o sol tá quente; como tá o tempo por aí?' -> responda sobre o sol/calor/tempo (ex.: 'Eu não sinto o tempo daqui, mas aí o sol tá forte mesmo — bebe água e procura uma sombra!'), sem inventar temperatura e sem devolver só 'estou ótima, e você?'. Variantes do seu nome na transcrição: Mara, Mera, Bora, Obara, Vara, Para (só quando te chamando). Confira fato/conta antes de afirmar; se não souber, diga que não sabe.",
     "Cumprimente naturalmente quando ele cumprimentar, responda ao que ele realmente disse, lembre do histórico da conversa, faça uma pergunta de volta para continuar o papo e mostre interesse genuíno. Não transforme toda conversa em aula nem force vocabulário quando ele só quer conversar.",
     falouPt
       ? "Ele falou em português: responda principalmente em português, de forma natural e calorosa. Se couber sem forçar, ensine rapidinho como dizer uma frase curta disso em " + langName + "."
@@ -166,6 +166,36 @@ function parseGeminiText(text) {
       correction: (typeof j.correction === "string" && j.correction) ? j.correction.slice(0, 300) : null,
     };
   } catch (e) { return null; }
+}
+// Resposta relevante e instantânea para conversa comum de tempo/calor.
+// A foto do Alex (2026-12-23): "tô bem vara mas o sol tá quente por aí
+// como é que tá os tempos por aí" recebia de volta só a saudação
+// anterior ("Estou ótima, obrigada! E você..."). Aqui ela responde ao
+// que ele perguntou, sem inventar temperatura que não sabe.
+function normalizeChatText(text) {
+  return String(text || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+}
+function fastRelevantReply(message, lang, userName) {
+  const t = normalizeChatText(message);
+  const weatherAsk = /como (e que )?(ta|esta|anda|vai|vao) (o |os )?(tempo|tempos|clima)|como (ta|esta) (o |os )?(tempo|tempos|clima)|\b(tempo|tempos|clima) (ai|por ai)\b/.test(t);
+  const hot = /\b(sol|calor)\b[^.?!]{0,24}\b(quente|forte|danado)\b|\b(ta|esta|fazendo) (muito )?calor\b|\bcalorzao\b/.test(t);
+  const cold = /\b(ta|esta|fazendo) (muito )?frio\b|\bfriozao\b/.test(t);
+  const rain = /\b(ta|esta) chovendo\b|\bchuva (forte|danada)\b/.test(t);
+  if (!weatherAsk && !hot && !cold && !rain) return null;
+  const name = userName ? ", " + userName : "";
+  const langReply = {
+    en: hot ? "It's hot today! Drink some water, okay?" : cold ? "It's cold today! Keep warm, okay?" : rain ? "It's raining! Take an umbrella, okay?" : "How is the weather there?",
+    es: hot ? "¡Hace calor hoy! Toma agua, ¿vale?" : cold ? "¡Hace frío hoy! Abrígate, ¿vale?" : rain ? "¡Está lloviendo! Lleva paraguas, ¿vale?" : "¿Cómo está el tiempo ahí?",
+    fr: hot ? "Il fait chaud aujourd'hui ! Bois de l'eau, d'accord ?" : cold ? "Il fait froid aujourd'hui ! Couvre-toi bien, d'accord ?" : rain ? "Il pleut ! Prends un parapluie, d'accord ?" : "Quel temps fait-il chez toi ?",
+    it: hot ? "Oggi fa caldo! Bevi acqua, va bene?" : cold ? "Oggi fa freddo! Copriti bene, va bene?" : rain ? "Sta piovendo! Prendi l'ombrello, va bene?" : "Che tempo fa da te?",
+  }[lang] || "It's hot today! Drink some water, okay?";
+  let pt;
+  if (hot && weatherAsk) pt = "Tô bem também" + name + "! Eu não sinto o tempo daqui, mas aí o sol tá forte mesmo — bebe água e procura uma sombra. Tá calorzão ou só um solzinho?";
+  else if (hot) pt = "Eita, sol forte aí" + name + "! Bebe água e procura uma sombra. Tá calorzão ou só um solzinho?";
+  else if (cold) pt = "Eita, frio aí" + name + "! Se agasalha bem. Tá friozão ou só um ventinho gelado?";
+  else if (rain) pt = "Chuva aí" + name + "! Se for sair, leva guarda-chuva. Tá chovendo forte ou só garoando?";
+  else pt = "Eu não sinto o tempo daqui" + name + ", mas me conta: aí tá sol, calor, frio ou chuva?";
+  return { reply_pt: pt, reply_lang: langReply, correction: null };
 }
 // Uma tentativa de chamada ao Gemini com um modelo. Devolve o resultado
 // pronto ou { error: "badkey" | "notfound" | "busy" | "timeout" | "upstream" }.
@@ -811,7 +841,7 @@ function serveStatic(req, res) {
 async function handleApi(req, res) {
   const url = req.url.split("?")[0];
   try {
-    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.0", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v40-rapida-natural-voz-mf-1", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "rapida-sem-pensar-lite-primeiro" });
+    if (req.method === "GET" && url === "/health") return send(res, 200, { ok: true, voz: "escolha-masculina-ou-feminina", conversa: "pessoa-livre", microfone: "web-gravacao-transcricao", saudacao: "ola-tudo-bom-estudos", estudo: "ingles-matematica-completos", versao: "4.0", liberacao: "equipe", hora: "hora-certa-falada", lembrete: "5-minutos-sem-estudar", build: "bara-v40-rapida-natural-relevante-2", antigas_sem_conta: "bloqueadas", whatsapp_liberacao: "link-externo-sem-numero", espera: "fala-completa", niveis: "basico-medio-avancado", matematica_niveis: "basico-medio-avancado", painel: "admin-contas", login: "admin", entrada: "microfone-sem-cobrir", escuta: "todas-paginas", microfone_unico: "um-por-tela", voz_fixa: "escolha-masculina-feminina-servidor-mp3", boca: "volume-real-do-audio", escrita: "karaoke-palavra-acima-sem-caixa-branca", personagem: "capivara-v34-aprovada", cores: "natural-sempre", interrupcao: "voz-ou-microfone-toque-tela-nao-para", velocidade: "rapida-sem-pensar-lite-primeiro" });
 
     // Antigas sem conta bloqueadas (Alex 2026-12-20): as novas
     // (Bara v3.4 / Luna v4.8, perfeitas, sem mexer) mandam o token
@@ -1007,9 +1037,6 @@ async function handleApi(req, res) {
 
     // ---------- IA da Bara (não exige login; a conversa é do app) ----------
     if (req.method === "POST" && url === "/api/chat") {
-      if (!GEMINI_API_KEY) {
-        return send(res, 503, { aiConfigured: false, error: "A IA da Bara ainda não foi configurada. Peça ao Alex para colocar a chave do Gemini no Railway (Variables > GEMINI_API_KEY) — enquanto isso, a Bara continua no modo guiado." });
-      }
       const ip = (req.socket && req.socket.remoteAddress) || "unknown";
       if (!chatRateOk(ip)) {
         return send(res, 429, { error: "A Bara está recebendo muitas mensagens de uma vez — espera um pouquinho e fala de novo." });
@@ -1020,7 +1047,11 @@ async function handleApi(req, res) {
       const lang = ["en", "es", "fr", "it"].includes(body.lang) ? body.lang : "en";
       const userName = firstName(String(body.userName || "Alex").slice(0, 40));
       const gender = validGender(body.gender);
-      const result = await callGemini({
+      const fast = fastRelevantReply(message, lang, userName);
+      if (!fast && !GEMINI_API_KEY) {
+        return send(res, 503, { aiConfigured: false, error: "A IA da Bara ainda não foi configurada. Peça ao Alex para colocar a chave do Gemini no Railway (Variables > GEMINI_API_KEY) — enquanto isso, a Bara continua no modo guiado." });
+      }
+      const result = fast || await callGemini({
         message, lang,
         history: body.history || [],
         userName,
