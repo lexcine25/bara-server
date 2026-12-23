@@ -2879,6 +2879,23 @@ function freeGuidedReply(text){
      tá quente por aí como é que tá os tempos por aí" caía no "como tá"
      da saudação e ela devolvia "Estou ótima, e você?" sem responder
      sobre o sol/tempo que ele perguntou. */
+  /* 2026-12-23: hora/data ANTES de tudo. "entendi mas você sabe me
+     informar as horas" caía no genérico "Very good! Keep talking".
+     Vizinhos: "como se diz horas" / "o que significa hora" são aula. */
+  var wordLesson=/\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t);
+  var timeAsk=!wordLesson && (/\bque horas\b/.test(t) || /\bque hora (e|eh|sao)\b/.test(t) || /\bhoras sao\b/.test(t) || /\bhora certa\b/.test(t) || /\b(informar|informa|me fala|me diz|me dizer|dizer|sabe|pode me dizer|consegue me dizer)\b[^.?!]{0,24}\b(as horas|a hora|que horas)\b/.test(t) || /\bwhat time is it\b/.test(t));
+  var dateAsk=!wordLesson && (/\bque dia (e|eh) hoje\b/.test(t) || /\bdata de hoje\b/.test(t) || /\bdia da semana\b/.test(t));
+  if(timeAsk || dateAsk){
+    var nowT=new Date();
+    var tzT='America/Sao_Paulo';
+    var hhT=Number(new Intl.DateTimeFormat('pt-BR',{timeZone:tzT,hour:'numeric',hour12:false}).format(nowT));
+    var mmT=Number(new Intl.DateTimeFormat('pt-BR',{timeZone:tzT,minute:'2-digit'}).format(nowT));
+    var dataT=new Intl.DateTimeFormat('pt-BR',{timeZone:tzT,weekday:'long',day:'numeric',month:'long',year:'numeric'}).format(nowT);
+    var horaT=hhT+':'+String(mmT).padStart(2,'0');
+    var ptT=timeAsk?('São '+hhT+' horas'+(mmT?' e '+mmT+(mmT===1?' minuto':' minutos'):' em ponto')+(name?', '+name:'')+', horário de Brasília. Hoje é '+dataT+'.'):('Hoje é '+dataT+(name?', '+name:'')+'. Agora são '+horaT+' em Brasília.');
+    var langT=({en:"It's "+horaT+" in Brasília.",es:'Son las '+horaT+' en Brasilia.',fr:'Il est '+horaT+' à Brasília.',it:'Sono le '+horaT+' a Brasilia.'}[S.lang]||("It's "+horaT+" in Brasília."));
+    return {lang:langT, pt:ptT, correction:null};
+  }
   var weatherAsk=/como (e que )?(ta|esta|anda|vai|vao) (o |os |a )?(tempo|tempos|clima|sol|calor|frio|chuva)\b|\b(tempo|tempos|clima|sol|calor|frio|chuva) (ai|por ai)\b|\be o (sol|tempo|clima)\b/.test(t);
   var sunAsk=/como (e que )?(ta|esta|anda|vai) o sol\b|\bsol (ai|por ai)\b|\be o sol\b/.test(t);
   var hotTalk=/\b(sol|calor)\b[^.?!]{0,24}\b(quente|forte|danado)\b|\b(ta|esta|fazendo) (muito )?calor\b|\bcalorzao\b/.test(t);
