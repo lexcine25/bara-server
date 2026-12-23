@@ -466,7 +466,7 @@ body.tv #stageBubble{font-size:34px;height:150px;min-height:150px;max-height:150
         <button class="btn small ghost" data-gender-set="female" type="button">👧 Menina</button>
       </span>
     </div>
-    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.3 supermercado honesto rápido + conversa igual gente + voz M/F + mic só após entrar + karaoke no ritmo • Olá • 🇺🇸 Inglês (EUA)</p>
+    <p class="note">Voz da Muse na Bara • conversa livre como pessoa • v4.4 memória do supermercado Assaí rápido honesto + conversa igual gente + voz M/F + mic só após entrar + karaoke no ritmo • Olá • 🇺🇸 Inglês (EUA)</p>
     <p class="note" id="accountInfo"></p>
   </div>
   <button class="btn ghost" id="moreBack" type="button">Voltar</button>
@@ -2874,11 +2874,65 @@ var FREE_JOKES = {
   fr:["Pourquoi les plongeurs plongent-ils toujours en arrière ? Parce que sinon, ils tombent dans le bateau !", 'Por que os mergulhadores sempre mergulham de costas? Porque senão eles caem dentro do barco!'],
   it:['Perché il libro di matematica è triste? Perché ha troppi problemi.', 'Por que o livro de matemática está triste? Porque tem problemas demais!']
 };
+/* Memória do lugar/horário (2026-12-23): ela perguntou o nome do
+   supermercado e ele respondeu "é o supermercado Assaí" — ela ficava
+   "Pensando..." e caía no genérico "Tell me more!", como se tivesse
+   esquecido a própria pergunta. Agora a continuação responde na hora,
+   no aparelho e no servidor, honesta: reconhece o nome, não inventa
+   horário da unidade e pergunta a cidade/bairro. */
+var KNOWN_PLACES=[['assai','Assaí'],['atacadao','Atacadão'],['carrefour','Carrefour'],['pao de acucar','Pão de Açúcar'],['extra','Extra'],['big','Big'],['walmart','Walmart'],['makro','Makro'],['tenda','Tenda'],['fort atacadista','Fort Atacadista'],['supermercados bh','Supermercados BH'],['epa','EPA'],['mineirao','Mineirão'],['super nosso','Super Nosso'],['condor','Condor'],['angeloni','Angeloni'],['giassi','Giassi'],['bistek','Bistek'],['imperatriz','Imperatriz'],['nordestao','Nordestão'],['pague menos','Pague Menos'],['sao luiz','São Luiz'],['cometa','Cometa'],['frangolandia','Frangolândia'],['pinheiro','Pinheiro'],['guanabara','Guanabara'],['mundial','Mundial'],['prezunic','Prezunic'],['zona sul','Zona Sul'],['zaffari','Zaffari'],['bourbon','Bourbon'],['muffato','Muffato'],['savegnago','Savegnago'],['covabra','Covabra'],['sonda','Sonda'],['hirota','Hirota'],['oba','Oba']];
+function extractPlaceName(text,t,inContext){
+  for(var i=0;i<KNOWN_PLACES.length;i++){
+    if(new RegExp('\\b'+KNOWN_PLACES[i][0].replace(/ /g,'\\s+')+'\\b').test(t)) return KNOWN_PLACES[i][1];
+  }
+  function clean(s){
+    return String(s||'').replace(/[.!?,;:"“”]/g,' ').replace(/\s+/g,' ').trim().split(' ').filter(Boolean)
+      .filter(function(w){ return !/^(vai|abre|abrir|aberto|aberta|fecha|fechado|funciona|horario|final|natal|feriado|hoje|amanha|domingo)$/.test(norm(w)); })
+      .slice(0,3).join(' ');
+  }
+  var m=String(text||'').match(/\b(?:supermercado|mercado|loja|farmacia|farmácia|padaria|shopping)\s+(?:é\s+|eh\s+|e\s+)?(?:o\s+|a\s+)?(.+)$/i);
+  if(m){ var n=clean(m[1]); if(n && norm(n).length>=2) return n; }
+  m=String(text||'').match(/\b(?:nome dele|nome dela|nome é|nome eh|se chama|chama)\s+(?:é\s+|eh\s+|e\s+)?(?:o\s+|a\s+)?(.+)$/i);
+  if(m){ var n2=clean(m[1]); if(n2 && norm(n2).length>=2) return n2; }
+  if(inContext){
+    m=String(text||'').match(/^\s*(?:é|eh|e)\s+(?:o|a)\s+(.+)$/i);
+    if(m){ var n3=clean(m[1]); if(n3 && norm(n3).length>=2 && !/\b(sol|tempo|calor|frio|chuva|hora|horas|trabalho|meu nome|seu nome)\b/.test(norm(n3))) return n3; }
+  }
+  return null;
+}
+function placeFollowupGuided(text,t,name){
+  if(/\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t)) return null;
+  var hist=(S.freeHistory||[]).slice(-7);
+  /* A fala atual já entrou no histórico: tira ela para olhar só o antes. */
+  if(hist.length && hist[hist.length-1].role==='user' && norm(hist[hist.length-1].text||'')===t) hist=hist.slice(0,-1);
+  var histText=norm(hist.map(function(h){ return (h&&h.text)||''; }).join('\n'));
+  var placeContext=/qual e o nome dele|qual supermercado|depende de qual supermercado|supermercado[^.?!]{0,60}(final de ano|aberto|horario)|(final de ano|aberto|horario)[^.?!]{0,60}supermercado/.test(histText);
+  var cityContext=/em qual cidade ou bairro fica|qual cidade fica|em que cidade fica/.test(histText);
+  var placeAsk=/\b(supermercado|mercado|loja|farmacia|padaria|shopping|posto de gasolina)\b/.test(t) && /\b(aberto|aberta|abre|abrir|fecha|fechado|fechada|funciona|funcionar|horario|final de ano|natal|ano novo|feriado|domingo|hoje|amanha)\b/.test(t);
+  var placeName=extractPlaceName(text,t,placeContext);
+  if(placeName && (placeContext || placeAsk || /\b(supermercado|mercado|loja|farmacia|padaria|shopping)\b/.test(t))){
+    return {lang:({en:"Ah, "+placeName+"! I still don't know that store's holiday hours for sure. Which city is it in?",es:'¡Ah, '+placeName+'! Todavía no sé el horario de esa tienda en fin de año. ¿En qué ciudad queda?',fr:'Ah, '+placeName+" ! Je ne connais pas encore les horaires de ce magasin pour les fêtes. C'est dans quelle ville ?",it:'Ah, '+placeName+'! Non conosco ancora gli orari di quel negozio per le feste. In che città si trova?'}[S.lang]||('Ah, '+placeName+'! Which city is it in?')),
+      pt:'Ah, o '+placeName+(name?', '+name:'')+'! Agora entendi. Mesmo assim eu não sei o horário certo dessa unidade no final de ano, porque cada unidade pode mudar o horário. Em qual cidade ou bairro fica esse '+placeName+'? Aí vale confirmar o horário dessa unidade antes de ir.', correction:null};
+  }
+  if(cityContext && t.split(/\s+/).filter(Boolean).length<=7 && String(text||'').indexOf('?')<0){
+    var prevPlace=extractPlaceName(hist.map(function(h){ return (h&&h.text)||''; }).join(' '),histText,false)||'supermercado';
+    var city=String(text||'').replace(/[.!?,;:"“”]/g,' ').replace(/\b(fica|é|eh|e|em|na|no|aqui em|aqui na|aqui no)\b/gi,' ').replace(/\s+/g,' ').trim().split(' ').slice(0,4).join(' ');
+    if(city && norm(city).length>=2){
+      return {lang:({en:'Got it: the '+prevPlace+' in '+city+". I don't have that store's confirmed holiday hours, so please check before you go.",es:'Entendido: el '+prevPlace+' de '+city+'. No tengo el horario confirmado de esa tienda, confirma antes de ir.',fr:'Compris : le '+prevPlace+' de '+city+". Je n'ai pas les horaires confirmés de ce magasin, vérifie avant d'y aller.",it:'Capito: il '+prevPlace+' di '+city+'. Non ho gli orari confermati di quel negozio, controlla prima di andare.'}[S.lang]||('Got it: the '+prevPlace+' in '+city+'.')),
+        pt:'Entendi'+(name?', '+name:'')+': o '+prevPlace+' de '+city+'. Eu não tenho o horário confirmado dessa unidade aqui, então não vou inventar. Procura por "'+prevPlace+' '+city+' horário final de ano" ou liga pra unidade antes de ir, tá?', correction:null};
+    }
+  }
+  return null;
+}
 /* Modo guiado local: responde sem IA, sem ficar muda. */
 function freeGuidedReply(text){
   var L=LANGS[S.lang];
   var t=norm(text||'');
   var name=(S.user&&S.user.name||'').split(' ')[0];
+  /* Continuação com memória ANTES de tudo: "é o supermercado Assaí"
+     depois de ela perguntar o nome continua o assunto, sem genérico. */
+  var placeFollow=placeFollowupGuided(text,t,name);
+  if(placeFollow) return placeFollow;
   /* 2026-12-23: tempo/calor ANTES da saudação. "tô bem vara mas o sol
      tá quente por aí como é que tá os tempos por aí" caía no "como tá"
      da saudação e ela devolvia "Estou ótima, e você?" sem responder
@@ -3100,7 +3154,8 @@ function freeInstantReply(text){
     (words<=6 && /\b(obrigado|obrigada|thanks|thank you|gracias|merci|grazie|tchau|adeus|bye|goodbye)\b/.test(t)) ||
     /\b(me conta uma piada|conta uma piada|tell me a joke)\b/.test(t) ||
     /\b(quantos anos voce tem|how old are you|o que voce esta fazendo|what are you doing)\b/.test(t) ||
-    (!/\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t) && /\b(supermercado|mercado|loja|farmacia|padaria|shopping)\b/.test(t) && /\b(aberto|aberta|abre|abrir|fecha|fechado|funciona|horario|final de ano|natal|ano novo|feriado|domingo|hoje|amanha)\b/.test(t));
+    (!/\b(como se diz|como fala|o que significa|que significa|significa o que)\b/.test(t) && /\b(supermercado|mercado|loja|farmacia|padaria|shopping)\b/.test(t) && /\b(aberto|aberta|abre|abrir|fecha|fechado|funciona|horario|final de ano|natal|ano novo|feriado|domingo|hoje|amanha)\b/.test(t)) ||
+    !!placeFollowupGuided(text,t,'');
   if(!narrow) return null;
   var r=freeGuidedReply(text);
   return {ok:true, reply_pt:r.pt, reply_lang:r.lang, correction:r.correction||null, instant:true};
@@ -5004,7 +5059,8 @@ function ambientHandle(text){
   var spoken=detectSpokenLang(text);
   S.freeHistory.push({role:'user', text:text});
   if(S.freeHistory.length>16) S.freeHistory=S.freeHistory.slice(-16);
-  return askBaraAI(text, spoken).then(function(ai){
+  var instantAmb=freeInstantReply(text);
+  return (instantAmb ? Promise.resolve(instantAmb) : askBaraAI(text, spoken)).then(function(ai){
     var reply, failNote='';
     if(ai && ai.ok){
       reply={lang:ai.reply_lang, pt:ai.reply_pt, correction:ai.correction||null};
